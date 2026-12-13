@@ -4,8 +4,9 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { Merger, rand } from "./kit.js";
 import * as Q from "../data/q1.js";
+import { onRiver } from "../data/saigon.js";
 
-function windowTexture(cols, rows, lit, palette, frame = "#000") {
+export function windowTexture(cols, rows, lit, palette, frame = "#000") {
   const c = document.createElement("canvas");
   c.width = cols * 8; c.height = rows * 12;
   const g = c.getContext("2d");
@@ -22,7 +23,7 @@ function windowTexture(cols, rows, lit, palette, frame = "#000") {
   t.magFilter = THREE.NearestFilter;
   return t;
 }
-const WARM = ["#ffd59a", "#ffc070", "#fff1cf"], COOL = ["#bfe3ff", "#ffe2b0", "#9fd0ff"];
+export const WARM = ["#ffd59a", "#ffc070", "#fff1cf"], COOL = ["#bfe3ff", "#ffe2b0", "#9fd0ff"];
 
 // Extrude a footprint (array of [x, z]) to height h; side UVs in metres so windows repeat per storey.
 function extrude(pts, h, y0 = 0) {
@@ -45,7 +46,7 @@ export function buildCity({ glow }) {
   const root = new THREE.Group();
   const L = (ll) => Q.toLocal(ll);
   // ground, grass of the squares and the parks
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: 0x15141c }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshLambertMaterial({ color: 0x15141c }));
   ground.rotation.x = -Math.PI / 2;
   root.add(ground);
 
@@ -114,7 +115,8 @@ export function buildCity({ glow }) {
   // ---------- landmarks to the SSE (seen through the restaurant window) ----------
   for (const lm of Q.LANDMARKS) {
     const [x, z] = L(lm.at);
-    if (lm.kind === "bitexco") {
+    if (lm.kind === "bitexco") continue; // built in skyline.js
+    if (lm.kind === "bitexco_old") {
       const body = new THREE.Mesh(new THREE.CylinderGeometry(9, 16, lm.h, 18), new THREE.MeshLambertMaterial({ color: 0x1c2a3c, emissive: 0xffffff, emissiveMap: windowTexture(14, 40, 0.55, COOL) }));
       body.position.set(x, lm.h / 2, z);
       body.scale.z = 0.7;
@@ -138,7 +140,7 @@ export function buildCity({ glow }) {
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     // keep the Lê Duẩn corridor and Công viên 30/4 (SW of the cathedral) open
     const along = (x + z) / Math.SQRT2, across = (x - z) / Math.SQRT2;
-    if (Math.abs(across) < 22 || (along < -60 && along > -420 && Math.abs(across) < 90)) continue;
+    if (onRiver(x, z) || Math.abs(across) < 22 || (along < -60 && along > -420 && Math.abs(across) < 90)) continue;
     const tall = Math.random() < 0.18 && r > 300;
     const h = tall ? rand(45, 120) : rand(9, 32);
     fills[tall ? 1 : 0].add(new THREE.BoxGeometry(rand(10, 26), h, rand(10, 24)), { x, y: h / 2, z, ry: Math.PI / 4 });

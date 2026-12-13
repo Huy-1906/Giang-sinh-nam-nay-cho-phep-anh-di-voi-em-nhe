@@ -1,4 +1,4 @@
-// Story flow: start screen -> ~20 s film (auto, with music) -> the question -> card composer.
+// Story flow: the film starts on load (~20 s, music) -> the question -> card composer.
 // Test hooks: ?t=12 starts the film at 12 s, ?freeze=1 holds that frame, ?ask=1 / ?card=1 open those screens.
 import { createWorld } from "./scenes.js";
 import { createCard } from "./card.js";
@@ -11,14 +11,14 @@ const CAPTIONS = {
   title: { title: true, line: "Giáng sinh năm nay…", sub: "một kế hoạch nhỏ cho em bé của anh" },
   t18: { chip: "18:00", line: "Anh qua nhà đón em" },
   road: { chip: "18:00", line: "Hoàng Hoa Thám đông lắm, anh đi sớm nha" },
-  hem: { chip: "18:00", line: "Vào hẻm, tới nhà cổ của bé Thy" },
+  hem: { chip: "18:00", line: "Vào hẻm, tới nhà bé Thy" },
   t19: { chip: "19:00", line: "Steak Love · tầng 5 Diamond Plaza" },
   table: { chip: "19:00", line: "Một bàn cho hai đứa mình, cạnh cửa sổ" },
   window: { chip: "19:00", line: "Nhìn ra là Nhà thờ Đức Bà lên đèn" },
   after: { chip: "Sau đó…", line: "Để anh giữ bí mật nha" },
 };
 // Same cue times as scenes.js, used only when WebGL is missing.
-const FALLBACK_CUES = [[0.5, "title"], [4.1, "t18"], [5.3, "road"], [7.8, "hem"], [10.0, "t19"], [11.9, "table"], [14.0, "window"], [17.5, "after"]];
+const FALLBACK_CUES = [[0.5, "title"], [3.3, "clear"], [4.1, "t18"], [5.3, "road"], [7.8, "hem"], [10.0, "t19"], [11.9, "table"], [14.0, "window"], [17.5, "after"]];
 
 const fade = $("fade");
 const world = createWorld($("gl"));
@@ -26,6 +26,7 @@ const cap = $("caption"), chip = $("chip"), line = $("line");
 let split = null, lastChip = "";
 
 function say(id) {
+  if (id === "clear") return clearCaption();
   const c = CAPTIONS[id];
   if (!c) return;
   const show = () => {
@@ -102,13 +103,15 @@ muteBtn.addEventListener("click", () => {
 // ---------- flow ----------
 const bars = document.querySelectorAll(".bar");
 const skip = $("skip");
+const soundOn = $("soundon");
 async function play(from = 0, withMusic = false) {
   synced = false;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const musicReady = withMusic ? startMusic(from) : null;
   await Promise.race([document.fonts.ready, wait(2500)]);
-  if (musicReady) synced = await Promise.race([musicReady, wait(2000).then(() => false)]);
-  $("start").hidden = true;
+  if (musicReady) synced = await Promise.race([musicReady, wait(1500).then(() => false)]);
+  // Browsers block sound until a tap: the film plays anyway, one tap brings the music in at the right spot.
+  if (withMusic && !synced) armSoundTap();
   $("ask").hidden = true;
   $("card").hidden = true;
   skip.hidden = false;
@@ -130,7 +133,16 @@ function ask() {
     .from(q._split.chars, { yPercent: 110, opacity: 0, duration: 0.8, ease: "power3.out", stagger: 0.02 })
     .from(".ask-row .btn", { y: 16, opacity: 0, duration: 0.6, ease: "back.out(1.4)", stagger: 0.1 }, "-=0.3");
 }
-$("play").addEventListener("click", () => play(0, true));
+function armSoundTap() {
+  soundOn.hidden = false;
+  const go = () => {
+    removeEventListener("pointerdown", go, true);
+    soundOn.hidden = true;
+    const t = film.isActive() ? film.time() : 0;
+    startMusic(t).then((ok) => { synced = ok; if (!ok) armSoundTap(); }); // still blocked: ask again
+  };
+  addEventListener("pointerdown", go, true);
+}
 skip.addEventListener("click", () => { synced = false; film.progress(1); });
 
 // "Để em nghĩ đã" runs away a few times, then gives in.
@@ -184,9 +196,10 @@ function confetti() {
 }
 
 // ---------- test hooks ----------
-if (qs.has("card")) { $("start").hidden = true; openCard(); }
-else if (qs.has("ask")) { $("start").hidden = true; gsap.set(bars, { scaleY: 1 }); ask(); }
+if (qs.has("card")) openCard();
+else if (qs.has("ask")) { gsap.set(bars, { scaleY: 1 }); ask(); }
 else if (qs.has("t")) play(+qs.get("t") || 0);
+else play(0, true); // straight into the film
 window.__film = () => film;
 window.__stats = () => world && world.stats();
 if (qs.has("debug")) setInterval(() => console.log("film", film.time().toFixed(2), "song", music.currentTime.toFixed(2)), 2000);

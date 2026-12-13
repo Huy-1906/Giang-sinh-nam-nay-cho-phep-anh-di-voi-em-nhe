@@ -1,5 +1,5 @@
 // The 3D world of the invitation. One Three.js scene, real places where they matter:
-//   - Hoàng Hoa Thám, the hẻm and em's old house (generic, far away at ALLEY)
+//   - Hoàng Hoa Thám, the hẻm and em's mini apartment block (generic, far away at A)
 //   - District 1 from OpenStreetMap: Nhà thờ Đức Bà (2026 LED nets), Diamond Plaza, the roads
 //   - Steak Love on floor 5 of Diamond Plaza, its window turned to the cathedral (true bearing)
 // GSAP drives the camera and a few values; one render loop draws.
@@ -8,6 +8,7 @@ import { rand } from "./kit.js";
 import { buildCity } from "./city.js";
 import { buildCathedral, buildStatue } from "./cathedral.js";
 import { buildAlley, HX, HOUSE_Z } from "./alley.js";
+import { buildSkyline } from "./skyline.js";
 import * as Q from "../data/q1.js";
 
 function glowTexture() {
@@ -40,7 +41,7 @@ export function createWorld(canvas) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x070a1c);
   scene.fog = new THREE.FogExp2(0x15122a, 0.0016);
-  const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 4000);
+  const camera = new THREE.PerspectiveCamera(52, 1, 0.5, 9000);
   const target = new THREE.Vector3();
   const glow = glowTexture();
 
@@ -93,6 +94,10 @@ export function createWorld(canvas) {
   scene.add(statue);
   const axisDir = new THREE.Vector3(Math.sin(theta), 0, Math.cos(theta)); // world, toward SE
   const perpDir = new THREE.Vector3(Math.cos(theta), 0, -Math.sin(theta)); // world, the cathedral's local +x
+
+  // ---------- Saigon at city scale (opening aerial) ----------
+  const skyline = buildSkyline({ glow });
+  scene.add(skyline.group);
 
   // ---------- Steak Love, floor 5 of Diamond Plaza, window turned to the cathedral ----------
   const [wx, wz] = L(Q.RESTAURANT);
@@ -186,7 +191,7 @@ export function createWorld(canvas) {
   const R = (x, y, z) => room.localToWorld(new THREE.Vector3(x, y, z));
 
   // ---------- Hoàng Hoa Thám and the hẻm, far from District 1 ----------
-  const A = new THREE.Vector3(3000, 0, 0);
+  const A = new THREE.Vector3(14000, 0, 14000); // far outside the city, never in the aerial shot
   const alley = buildAlley({ glow });
   alley.group.position.copy(A);
   scene.add(alley.group);
@@ -250,6 +255,7 @@ export function createWorld(canvas) {
     last = now;
     const t = (now - t0) / 1000;
     city.update(dt);
+    skyline.update(t);
     alley.update(dt, t);
     cath.update(t, pxScale * camera.zoom);
     bokeh.update(t);
@@ -292,8 +298,12 @@ export function createWorld(canvas) {
     tl.to(fade, { opacity: 1, duration: 0.25, ease: "power2.in" }, at - 0.25)
       .to(fade, { opacity: 0, duration: 0.45, ease: "power2.out" }, at);
   }
-  cp.copy(a(-40, 95, 150)); // behind the start screen: the first frame of the film
-  target.copy(a(20, 0, -30));
+  // opening aerial: from SW of District 1, high, looking NE along the river to Landmark 81
+  // passes left of Bitexco (and above it), Vietcombank and the river bend ahead, Landmark 81 on the horizon
+  const AERIAL = [new THREE.Vector3(200, 340, 1500), new THREE.Vector3(700, 300, 450), new THREE.Vector3(1500, 170, -800), new THREE.Vector3(2400, 230, -1600)];
+  cp.copy(AERIAL[0]);
+  target.copy(AERIAL[2]);
+  scene.fog.density = 0.00016;
   const rev = { a: 0, b: 0, c: 0, d: 0, e: 0, f: 0 };
   const applyRev = () => cath.setReveal([rev.a, rev.b, rev.c, rev.d, rev.e, rev.f]);
   // camera spots, worked out from the real geometry
@@ -317,11 +327,15 @@ export function createWorld(canvas) {
       alley.house.userData.lamp.intensity = 25;
     }, null, 0);
 
-    // 0.0 Title over Bình Thạnh at night
-    move(tl, 0, 3.6, a(-40, 95, 150), a(-70, 55, 80), a(20, 0, -30), a(-40, 0, 0), "sine.inOut");
+    // 0.0 Title: Saigon from the air at night, over District 1 toward the river and Landmark 81
+    tl.set(scene.fog, { density: 0.00016 }, 0);
+    move(tl, 0, 3.6, AERIAL[0], AERIAL[1], AERIAL[2], AERIAL[3], "sine.inOut");
     cue(0.5, "title");
-    // 3.2 Swoop down behind the scooter on Hoàng Hoa Thám (lands on the chorus at 4.0)
-    move(tl, 3.2, 1.2, a(-70, 55, 80), a(-93, 3.0, 7), a(-40, 0, 0), a(-70, 1.4, 3), "expo.inOut");
+    cue(3.3, "clear");
+    // 3.5 Cut down to the street: behind the scooter on Hoàng Hoa Thám (lands on the chorus at 4.0)
+    cut(tl, 3.5, fade);
+    tl.set(scene.fog, { density: 0.0016 }, 3.5);
+    move(tl, 3.5, 0.9, a(-112, 9, 14), a(-93, 3.0, 7), a(-60, 0, 0), a(-70, 1.4, 3), "expo.out");
     cue(4.1, "t18");
     // 4.4 The ride east, traffic all around
     tl.fromTo(scooter.position, { x: -82, y: 0, z: 3 }, { x: HX - 2.5, y: 0, z: 3, duration: 2.7, ease: "power1.inOut", immediateRender: false }, 4.4);
@@ -334,7 +348,7 @@ export function createWorld(canvas) {
     cue(7.8, "hem");
     // 7.9 Down the hẻm under the wires, stop at the gate; the door opens, warm light
     tl.to(scooter.position, { x: HX + 0.7, y: 0, z: HOUSE_Z + 1, duration: 1.3, ease: "power2.out" }, 7.9);
-    move(tl, 7.9, 1.7, a(HX + 1.4, 2.8, 6), a(HX + 1.5, 2.3, HOUSE_Z + 10), a(HX, 1.6, -14), a(HX - 6, 2.0, HOUSE_Z - 1), "power2.out");
+    move(tl, 7.9, 1.7, a(HX + 1.4, 2.8, 6), a(HX + 1.8, 1.8, HOUSE_Z + 13), a(HX, 1.6, -14), a(HX - 9, 7.5, HOUSE_Z - 1), "power2.out");
     tl.to(alley.house.userData.doorMat.color, { r: 1, g: 0.85, b: 0.55, duration: 0.6 }, 8.9)
       .to(alley.house.userData.lamp, { intensity: 70, duration: 0.6 }, 8.9);
 

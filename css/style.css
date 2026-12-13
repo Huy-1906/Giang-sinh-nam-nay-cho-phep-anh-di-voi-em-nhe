@@ -57,7 +57,7 @@ body {
   display: flex; flex-direction: column; align-items: center; gap: 10px;
   text-align: center; pointer-events: none;
 }
-.caption.title { bottom: auto; top: 50%; transform: translateY(-50%); }
+.caption.title { bottom: auto; top: calc(10% + 9vh); } /* in the sky, above the skyline */
 .chip {
   font: 600 13px/1 var(--f-body); letter-spacing: 0.14em; text-transform: uppercase;
   color: var(--night); background: var(--gold); padding: 7px 12px; border-radius: 999px;
@@ -163,5 +163,13 @@ input[type="file"]::file-selector-button {
   .grain { animation: none; }
 }
 
-.credit { margin: 0; font-size: 11px; opacity: 0.45; text-align: center; }
-.credit a { color: inherit; }
+/* autoplay is muted on most phones: one tap anywhere turns the music on */
+.sound-pill {
+  position: fixed; z-index: 7; left: 50%; top: calc(max(14vh, 64px) + env(safe-area-inset-top, 0px)); transform: translateX(-50%);
+  padding: 9px 16px; border-radius: 999px; border: 1px solid rgba(255, 207, 134, 0.5);
+  background: rgba(7, 10, 28, 0.6); color: var(--gold); font: 500 13px/1 var(--f-body); letter-spacing: 0.02em; white-space: nowrap;
+  backdrop-filter: blur(6px); cursor: pointer; animation: pill 1.6s ease-in-out infinite alternate;
+}
+.sound-pill[hidden] { display: none; }
+@keyframes pill { to { box-shadow: 0 0 18px rgba(255, 207, 134, 0.35); } }
+@media (prefers-reduced-motion: reduce) { .sound-pill { animation: none; } }

@@ -1,11 +1,11 @@
-// Hoàng Hoa Thám (Bình Thạnh) at night, the hẻm off it, and em's old house (nhà cổ) in the hẻm.
+// Hoàng Hoa Thám (Bình Thạnh) at night, the hẻm off it, and em's mini apartment block in the hẻm.
 // Generic on purpose: no real house number or location goes into this public page.
 // Local frame: Hoàng Hoa Thám runs along x (WNW–ESE), the hẻm leaves it northward (-z) at x = HX.
 import * as THREE from "../vendor/three.module.min.js";
-import { Merger, tileTexture, rand } from "./kit.js";
+import { Merger, rand } from "./kit.js";
 
 export const HX = 40;          // the hẻm leaves the street here
-export const HOUSE_Z = -60;    // the old house's gate, west side of the hẻm
+export const HOUSE_Z = -60;    // em's building, west side of the hẻm (front yard open to the hẻm)
 const HW = 4.2;                // hẻm width
 
 // A tube-house facade: floors with windows and balconies, a roll-up shutter or a lit shop below.
@@ -99,7 +99,7 @@ export function buildAlley({ glow }) {
     let z = -9.5;
     while (z > -100) {
       const w = rand(3.8, 5), h = rand(8, 14), d = 12;
-      const onLot = side < 0 && z > HOUSE_Z - 8 && z - w < HOUSE_Z + 8; // the old house's lot stays open
+      const onLot = side < 0 && z > HOUSE_Z - 8 && z - w < HOUSE_Z + 8; // em's lot stays open
       if (!onLot) {
         const cz = z - w / 2, xFront = HX + side * HW / 2, cx = xFront + side * d / 2;
         bodies.box(d, h, w - 0.1, cx, 0, cz);
@@ -153,84 +153,68 @@ export function buildAlley({ glow }) {
   wg.setAttribute("position", new THREE.Float32BufferAttribute(wires, 3));
   root.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x07070a })));
 
-  // ---------- the nhà cổ ----------
+  // ---------- em's building: a 6-storey mini apartment block, an open front yard, no gate ----------
   const house = new THREE.Group();
   const hx = HX - HW / 2; // property line on the west side of the hẻm
   {
-    const ochre = new THREE.MeshLambertMaterial({ color: 0xd9a756, emissive: 0x2a1a06 });
-    const wood = new THREE.MeshLambertMaterial({ color: 0x5a2e18 });
-    const green = new THREE.MeshLambertMaterial({ color: 0x2f6a4e });
-    const tile = tileTexture(); tile.repeat.set(4, 2);
-    const tileMat = new THREE.MeshLambertMaterial({ map: tile, side: THREE.DoubleSide });
-    const W = 13, D = 10, X0 = hx - 4.5 - D, Wall = 4.2; // house body set back 4.5 m behind the gate
-    const zc = HOUSE_Z;
-    // garden wall with the iron gate
-    const gw = new Merger();
-    gw.box(0.3, 1.8, (W - 3.2) / 2, hx - 0.15, 0, zc + 1.6 + (W - 3.2) / 4);
-    gw.box(0.3, 1.8, (W - 3.2) / 2, hx - 0.15, 0, zc - 1.6 - (W - 3.2) / 4);
-    for (const s of [-1, 1]) gw.box(0.45, 2.4, 0.45, hx - 0.15, 0, zc + s * 1.6);
-    house.add(gw.mesh(ochre));
-    const gate = new Merger();
-    for (let k = 0; k < 15; k++) gate.box(0.04, 2.0, 0.04, hx - 0.1, 0.05, zc - 1.4 + k * 0.2);
-    gate.box(0.06, 0.06, 2.9, hx - 0.1, 1.0, zc);
-    gate.box(0.06, 0.06, 2.9, hx - 0.1, 1.95, zc);
-    house.add(gate.mesh(new THREE.MeshLambertMaterial({ color: 0x1f4a3a })));
-    // bougainvillea spilling over the wall
-    const bou = new Merger();
-    for (let i = 0; i < 26; i++) bou.add(new THREE.IcosahedronGeometry(rand(0.3, 0.6), 0), { x: hx - rand(0, 1.2), y: rand(1.7, 3.0), z: zc + 1.8 + rand(0, 4) });
-    house.add(bou.mesh(new THREE.MeshLambertMaterial({ color: 0xc23a7a, emissive: 0x2a0818, flatShading: true })));
+    const W = 12, D = 14, YARD = 5.5, FL = 3.3, N = 6; // width along the hẻm, depth, yard, storey, storeys
+    const zc = HOUSE_Z, fx = hx - YARD, X0 = fx - D; // facade plane x = fx, faces east (+x) onto the yard
+    const wallMat = new THREE.MeshLambertMaterial({ color: 0xe9e2d4, emissive: 0x1a1612 });
+    const trimMat = new THREE.MeshLambertMaterial({ color: 0x9aa3ad });
+    const glassOff = new THREE.MeshLambertMaterial({ color: 0x1c2430, emissive: 0x0a0e16 });
+    // the yard: tiled, open to the hẻm
+    const yard = new THREE.Mesh(new THREE.PlaneGeometry(YARD, W), new THREE.MeshLambertMaterial({ color: 0x6f625a }));
+    yard.rotation.x = -Math.PI / 2;
+    yard.rotation.z = 0;
+    yard.position.set(hx - YARD / 2, 0.06, zc);
+    house.add(yard);
     // body
     const body = new Merger();
-    body.box(D, Wall, W, X0 + D / 2, 0.4, zc);
-    body.box(D + 3.2, 0.4, W + 0.6, X0 + D / 2 + 1.4, 0, zc); // raised floor / veranda platform
-    house.add(body.mesh(ochre));
-    // veranda: wooden columns under the deep eave
-    const cols = new Merger();
-    for (let k = 0; k < 5; k++) cols.add(new THREE.CylinderGeometry(0.13, 0.15, Wall, 10), { x: X0 + D + 2.4, y: 0.4 + Wall / 2, z: zc - W / 2 + 0.6 + k * ((W - 1.2) / 4) });
-    house.add(cols.mesh(wood));
-    // facade: wooden double doors and green louvred shutters
-    const front = new Merger(), shut = new Merger(), lit = new Merger();
-    const fx = X0 + D + 0.02;
-    front.box(0.08, 2.9, 2.2, fx, 0.4, zc);
-    lit.add(new THREE.PlaneGeometry(1.0, 2.7), { x: fx + 0.06, y: 0.4 + 1.35, z: zc, ry: Math.PI / 2 }); // the open door: warm light
-    for (const s of [-1, 1]) {
-      lit.add(new THREE.PlaneGeometry(1.2, 1.5), { x: fx + 0.05, y: 2.4, z: zc + s * 3.8, ry: Math.PI / 2 });
-      for (const t of [-1, 1]) for (let k = 0; k < 9; k++) shut.box(0.06, 0.08, 0.62, fx + 0.12, 1.7 + k * 0.17, zc + s * 3.8 + t * 0.95);
-    }
-    house.add(front.mesh(wood), shut.mesh(green));
+    body.box(D, FL * N + 0.4, W, X0 + D / 2, 0, zc);
+    house.add(body.mesh(wallMat));
+    // ground floor: glass lobby (lights up when she comes down) and a motorbike bay
+    const lit = new Merger();
+    lit.add(new THREE.PlaneGeometry(3.2, 2.6), { x: fx + 0.03, y: 1.3, z: zc + 2.2, ry: Math.PI / 2 });
     const doorMat = new THREE.MeshBasicMaterial({ color: 0x6a3a18 });
     house.add(lit.mesh(doorMat));
-    // yin-yang tile roof: hip roof with a deep front eave over the veranda
-    const roof = new THREE.Group();
-    const r0 = 0.4 + Wall, ridgeY = r0 + 3.4;
-    const slope = (pts, uvScale = 1) => {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute("position", new THREE.Float32BufferAttribute(pts.flat(), 3));
-      const uv = [];
-      for (const p of pts) uv.push(p[2] * 0.25 * uvScale, (p[1] - r0) * 0.6);
-      g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-      g.computeVertexNormals();
-      return g;
-    };
-    const xb = X0 - 0.8, xf = X0 + D + 3.2, xr = X0 + D / 2 + 0.8, zl = zc - W / 2 - 0.8, zr = zc + W / 2 + 0.8;
-    const P = { bl: [xb, r0, zl], br: [xb, r0, zr], fl: [xf, r0 - 0.9, zl], fr: [xf, r0 - 0.9, zr], rl: [xr, ridgeY, zc - W / 2 + 2.5], rr: [xr, ridgeY, zc + W / 2 - 2.5] };
-    roof.add(new THREE.Mesh(slope([P.fl, P.fr, P.rr, P.fl, P.rr, P.rl]), tileMat));
-    roof.add(new THREE.Mesh(slope([P.br, P.bl, P.rl, P.br, P.rl, P.rr]), tileMat));
-    roof.add(new THREE.Mesh(slope([P.bl, P.fl, P.rl], 0.5), tileMat));
-    roof.add(new THREE.Mesh(slope([P.fr, P.br, P.rr], 0.5), tileMat));
-    const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, P.rr[2] - P.rl[2], 8), new THREE.MeshLambertMaterial({ color: 0x8a3a22 }));
-    ridge.rotation.x = Math.PI / 2;
-    ridge.position.set(xr, ridgeY + 0.1, zc);
-    roof.add(ridge);
-    for (const p of [P.rl, P.rr]) { // upturned ridge ends
-      const e = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.7, 6), new THREE.MeshLambertMaterial({ color: 0x8a3a22 }));
-      e.position.set(p[0], p[1] + 0.35, p[2]);
-      roof.add(e);
+    const frame = new Merger();
+    frame.box(0.08, 0.1, 3.3, fx + 0.05, 2.6, zc + 2.2);
+    for (const dz of [-1.6, 0, 1.6]) frame.box(0.08, 2.6, 0.08, fx + 0.05, 0, zc + 2.2 + dz);
+    // floors 2–6: balconies with rails and a window wall behind
+    const win = Array.from({ length: 4 }, () => new Merger());
+    for (let f = 1; f < N; f++) {
+      const y = f * FL;
+      frame.box(1.2, 0.14, W - 0.6, fx + 0.6, y, zc); // balcony slab
+      frame.box(0.05, 0.05, W - 0.6, fx + 1.18, y + 1.05, zc); // rail
+      for (let k = 0; k <= 22; k++) frame.box(0.03, 1.0, 0.03, fx + 1.18, y + 0.1, zc - (W - 0.6) / 2 + k * ((W - 0.6) / 22));
+      for (const dz of [-3, 0.2, 3.2]) win[Math.floor(rand(0, 4))].add(new THREE.PlaneGeometry(2.4, 2.0), { x: fx + 0.03, y: y + 1.35, z: zc + dz, ry: Math.PI / 2 });
     }
-    house.add(roof);
-    // Christmas lights along the front eave, a red lantern at the door
+    house.add(frame.mesh(trimMat));
+    const winMats = [glassOff, new THREE.MeshBasicMaterial({ color: 0xffd9a0 }), new THREE.MeshBasicMaterial({ color: 0xfff0d0 }), new THREE.MeshBasicMaterial({ color: 0xcfe6ff })];
+    win.forEach((m, i) => { if (m.parts.length) house.add(m.mesh(winMats[i])); });
+    // roof: parapet and the stainless water tank every mini building has
+    const roof = new Merger();
+    roof.box(D, 0.9, 0.2, X0 + D / 2, FL * N + 0.4, zc - W / 2 + 0.1);
+    roof.box(D, 0.9, 0.2, X0 + D / 2, FL * N + 0.4, zc + W / 2 - 0.1);
+    roof.box(0.2, 0.9, W, fx - 0.1, FL * N + 0.4, zc);
+    house.add(roof.mesh(wallMat));
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 2.2, 14), new THREE.MeshPhongMaterial({ color: 0xcfd6de, shininess: 80 }));
+    tank.rotation.z = Math.PI / 2;
+    tank.position.set(X0 + 3, FL * N + 1.4, zc - 3);
+    house.add(tank);
+    // the yard: parked motorbikes and potted plants
+    const bikes = new Merger();
+    for (let k = 0; k < 4; k++) bikes.box(0.5, 0.9, 1.6, hx - YARD + 1.4, 0, zc - 4.6 + k * 0.9, { ry: 0.25 });
+    house.add(bikes.mesh(new THREE.MeshLambertMaterial({ color: 0x3a3f4a, flatShading: true })));
+    const pots = new Merger(), leaves = new Merger();
+    for (const dz of [-5.4, 5.4]) {
+      pots.add(new THREE.CylinderGeometry(0.35, 0.28, 0.6, 10), { x: hx - 0.6, y: 0.3, z: zc + dz });
+      leaves.add(new THREE.IcosahedronGeometry(0.7, 0), { x: hx - 0.6, y: 1.1, z: zc + dz });
+    }
+    house.add(pots.mesh(new THREE.MeshLambertMaterial({ color: 0x8a4a2a })), leaves.mesh(new THREE.MeshLambertMaterial({ color: 0x2f6a3a, flatShading: true })));
+    // Christmas lights along the first balcony, a lamp over the yard
     const bulbs = [];
-    for (let k = 0; k <= 40; k++) bulbs.push(xf - 0.1, r0 - 1.0 + Math.sin((k / 40) * Math.PI * 6) * 0.08 - 0.15, zl + ((zr - zl) * k) / 40);
+    for (let k = 0; k <= 40; k++) bulbs.push(fx + 1.22, FL + 0.95 - Math.sin((k / 40) * Math.PI * 6) * 0.1, zc - (W - 0.6) / 2 + ((W - 0.6) * k) / 40);
     const bg = new THREE.BufferGeometry();
     bg.setAttribute("position", new THREE.Float32BufferAttribute(bulbs, 3));
     const cols4 = [0xff5a5a, 0x7dff8a, 0xffd36b, 0x7fc8ff].map((h) => new THREE.Color(h));
@@ -239,12 +223,8 @@ export function buildAlley({ glow }) {
     bg.setAttribute("color", new THREE.Float32BufferAttribute(bc, 3));
     const eaveLights = new THREE.Points(bg, new THREE.PointsMaterial({ size: 0.6, map: glow, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     house.add(eaveLights);
-    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), new THREE.MeshBasicMaterial({ color: 0xff3b2a }));
-    lantern.scale.y = 1.3;
-    lantern.position.set(xf - 1.2, r0 - 1.4, zc + 1.6);
-    house.add(lantern);
     const lamp = new THREE.PointLight(0xffb36b, 25, 18, 1.6);
-    lamp.position.set(xf + 0.5, 2.6, zc);
+    lamp.position.set(hx - 1.5, 3.0, zc + 2);
     house.add(lamp);
     house.userData = { doorMat, lamp, eaveLights };
   }
