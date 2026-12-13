@@ -10,14 +10,15 @@ const qs = new URLSearchParams(location.search);
 const CAPTIONS = {
   title: { title: true, line: "Giáng sinh năm nay…", sub: "một kế hoạch nhỏ cho em bé của anh" },
   t18: { chip: "18:00", line: "Anh qua nhà đón em" },
-  road: { chip: "18:00", line: "Đường đông lắm, nên anh đi sớm đón bé Thy" },
+  road: { chip: "18:00", line: "Hoàng Hoa Thám đông lắm, anh đi sớm nha" },
+  hem: { chip: "18:00", line: "Vào hẻm, tới nhà cổ của bé Thy" },
   t19: { chip: "19:00", line: "Steak Love · tầng 5 Diamond Plaza" },
   table: { chip: "19:00", line: "Một bàn cho hai đứa mình, cạnh cửa sổ" },
   window: { chip: "19:00", line: "Nhìn ra là Nhà thờ Đức Bà lên đèn" },
   after: { chip: "Sau đó…", line: "Để anh giữ bí mật nha" },
 };
 // Same cue times as scenes.js, used only when WebGL is missing.
-const FALLBACK_CUES = [[0.5, "title"], [3.7, "t18"], [5.0, "road"], [9.1, "t19"], [11.9, "table"], [14.2, "window"], [17.5, "after"]];
+const FALLBACK_CUES = [[0.5, "title"], [4.1, "t18"], [5.3, "road"], [7.8, "hem"], [10.0, "t19"], [11.9, "table"], [14.0, "window"], [17.5, "after"]];
 
 const fade = $("fade");
 const world = createWorld($("gl"));
@@ -68,21 +69,29 @@ let film = buildFilm();
 // ---------- music ----------
 const music = $("music"), muteBtn = $("mute");
 music.addEventListener("error", () => { muteBtn.hidden = true; });
-// The film is cut to the song's intro: it swells in from silence, lands a hit at 4.1 s
-// (the swoop down to the street), a beat at 8.8 s (the cut to Diamond Plaza), and the
-// intro ends near 20 s, where the question appears. So the film clock follows the music.
+// Song analysis (243 s, ~64 BPM): intro 0–19 s, verse 19–70 s, build 70–74 s, first chorus
+// 73.9–112 s, second 149–192 s, last 192–227 s. The film uses the build into the first
+// chorus: music starts at 69.9 s, so the chorus downbeat (73.9 s) lands at film 4.0 s, the
+// swoop down to the street, and the question at 20.5 s arrives mid-chorus.
+const SONG_START = 69.9;
 let synced = false;
+// play() runs in the same task as the tap (iOS Safari only allows audio from a gesture).
 function startMusic(from) {
-  music.currentTime = from;
-  music.volume = 0.9;
-  const p = music.play();
-  if (!p) return Promise.resolve(false);
-  return p.then(() => { muteBtn.hidden = false; return true; }).catch(() => false);
+  const t = SONG_START + from;
+  if (music.readyState >= 1) music.currentTime = t;
+  else music.addEventListener("loadedmetadata", () => { music.currentTime = t; }, { once: true });
+  music.volume = 0;
+  const p = music.play() || Promise.resolve();
+  return p.then(() => {
+    muteBtn.hidden = false;
+    gsap.to(music, { volume: 0.9, duration: 1.2, ease: "sine.out" }); // starts mid-song: fade in
+    return true;
+  }).catch(() => false);
 }
 gsap.ticker.add(() => {
   if (!synced || music.paused || !film.isActive()) return;
-  const drift = film.time() - music.currentTime;
-  if (Math.abs(drift) > 0.12 && music.currentTime < film.duration()) film.seek(music.currentTime, false);
+  const t = music.currentTime - SONG_START;
+  if (Math.abs(film.time() - t) > 0.12 && t > 0 && t < film.duration()) film.seek(t, false);
 });
 muteBtn.addEventListener("click", () => {
   music.muted = !music.muted;
@@ -96,8 +105,9 @@ const skip = $("skip");
 async function play(from = 0, withMusic = false) {
   synced = false;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const musicReady = withMusic ? startMusic(from) : null;
   await Promise.race([document.fonts.ready, wait(2500)]);
-  if (withMusic) synced = await Promise.race([startMusic(from), wait(2000).then(() => false)]);
+  if (musicReady) synced = await Promise.race([musicReady, wait(2000).then(() => false)]);
   $("start").hidden = true;
   $("ask").hidden = true;
   $("card").hidden = true;
@@ -136,7 +146,7 @@ $("maybe").addEventListener("click", (e) => {
   b.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx / 12}deg)`;
 });
 
-const card = createCard($("cardcv"), $("msg"), $("photo"), $("save"));
+const card = createCard({ cv: $("cardcv"), imgEl: $("cardimg"), msg: $("msg"), photoInput: $("photo"), nameEl: $("photoname"), saveBtn: $("save"), hintEl: $("savehint") });
 function openCard() {
   $("ask").hidden = true;
   const c = $("card");
@@ -179,3 +189,4 @@ else if (qs.has("ask")) { $("start").hidden = true; gsap.set(bars, { scaleY: 1 }
 else if (qs.has("t")) play(+qs.get("t") || 0);
 window.__film = () => film;
 window.__stats = () => world && world.stats();
+if (qs.has("debug")) setInterval(() => console.log("film", film.time().toFixed(2), "song", music.currentTime.toFixed(2)), 2000);

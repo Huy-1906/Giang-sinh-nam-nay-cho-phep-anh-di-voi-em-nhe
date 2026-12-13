@@ -37,14 +37,17 @@ function cathedral(g, cx, base, s) {
   g.shadowColor = GOLD;
   g.shadowBlur = 14;
   const P = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, -y) : g.moveTo(x, -y))); g.stroke(); };
+  // 2026: each tower is a netted scaffold, a square shaft, sloped shoulders, a thin top, a neon cross
   for (const sx of [-1, 1]) {
     const x = sx * 11;
-    P([[x - 4, 0], [x - 4, 30], [x + 4, 30], [x + 4, 0]]);
-    P([[x - 3.5, 30], [x - 3.5, 38], [x + 3.5, 38], [x + 3.5, 30]]);
-    P([[x - 3.8, 38], [x, 58], [x + 3.8, 38]]);
-    P([[x, 58], [x, 61]]);
-    P([[x - 1, 60.2], [x + 1, 60.2]]);
-    P([[x - 1.2, 31.5], [x - 1.2, 35.5], [x + 1.2, 35.5], [x + 1.2, 31.5]]);
+    P([[x - 4.6, 0], [x - 4.6, 40], [x - 2, 49], [x - 2, 54], [x + 2, 54], [x + 2, 49], [x + 4.6, 40], [x + 4.6, 0]]);
+    P([[x, 54], [x, 59]]);
+    P([[x - 1.5, 57.6], [x + 1.5, 57.6]]);
+    g.save(); // vertical LED stripes of the net
+    g.globalAlpha = 0.45;
+    g.lineWidth *= 0.5;
+    for (const dx of [-2.3, 0, 2.3]) P([[x + dx, 2], [x + dx, 39]]);
+    g.restore();
   }
   P([[-7, 0], [-7, 21], [0, 27], [7, 21], [7, 0]]);
   g.beginPath(); g.arc(0, -15.5, 2.6, 0, Math.PI * 2); g.stroke();
@@ -55,7 +58,7 @@ function cathedral(g, cx, base, s) {
   g.restore();
 }
 
-export function createCard(cv, msg, photoInput, saveBtn) {
+export function createCard({ cv, imgEl, msg, photoInput, nameEl, saveBtn, hintEl }) {
   const g = cv.getContext("2d");
   let photo = null;
   let fontsReady = false;
@@ -63,7 +66,7 @@ export function createCard(cv, msg, photoInput, saveBtn) {
     document.fonts.load(`600 80px ${DISPLAY}`, "Giáng sinh"),
     document.fonts.load(`italic 400 52px ${DISPLAY}`, "Em đồng ý"),
     document.fonts.load(`500 28px ${BODY}`, "Sài Gòn"),
-  ]).catch(() => {}).then(() => document.fonts.ready).then(() => { fontsReady = true; draw(); });
+  ]).catch(() => {}).then(() => document.fonts.ready).then(() => { fontsReady = true; render(); });
   // Fixed star field so the card does not change on every keystroke.
   const stars = Array.from({ length: 90 }, (_, i) => [((i * 7919) % 1000) / 1000 * W, ((i * 104729) % 1000) / 1000 * H * 0.7, 0.6 + ((i * 31) % 10) / 8]);
 
@@ -134,23 +137,38 @@ export function createCard(cv, msg, photoInput, saveBtn) {
     g.fillText("Nhã Thy ❤", W / 2, H - 42);
   }
 
-  msg.addEventListener("input", draw);
+  // The preview is a real <img>, so on a phone she can long-press it and save it to Photos.
+  const isPhone = matchMedia("(pointer: coarse)").matches;
+  let timer = 0;
+  function render() {
+    draw();
+    imgEl.src = cv.toDataURL("image/jpeg", 0.92);
+  }
+  const renderSoon = () => { clearTimeout(timer); timer = setTimeout(render, 220); };
+
+  msg.addEventListener("input", renderSoon);
   photoInput.addEventListener("change", () => {
     const f = photoInput.files && photoInput.files[0];
-    if (!f) { photo = null; draw(); return; }
+    nameEl.textContent = f ? f.name : "Chưa có ảnh";
+    if (!f) { photo = null; render(); return; }
     const img = new Image();
-    img.onload = () => { photo = img; draw(); };
+    img.onload = () => { photo = img; render(); };
     img.src = URL.createObjectURL(f);
   });
 
+  // Phone: the button opens the share sheet (iOS / Android show "Lưu hình ảnh").
+  // Computer: the button downloads the file straight away.
+  saveBtn.textContent = isPhone ? "Lưu ảnh" : "Tải ảnh về";
+  hintEl.textContent = isPhone ? "Giữ lâu vào ảnh để lưu, hoặc bấm nút. Lưu xong gửi anh qua IG nha" : "Ảnh tải về máy rồi thì gửi anh qua IG nha";
   saveBtn.addEventListener("click", async () => {
     await fontsLoaded;
-    draw();
-    const blob = await new Promise((r) => cv.toBlob(r, "image/png"));
+    clearTimeout(timer);
+    render();
+    const blob = await new Promise((r) => cv.toBlob(r, "image/jpeg", 0.92));
     if (!blob) return;
-    const file = new File([blob], "giang-sinh-nam-nay.png", { type: "image/png" });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: "Giáng sinh năm nay" }); return; } catch (e) { if (e.name === "AbortError") return; }
+    const file = new File([blob], "giang-sinh-nam-nay.jpg", { type: "image/jpeg" });
+    if (isPhone && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === "AbortError") return; }
     }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -161,5 +179,5 @@ export function createCard(cv, msg, photoInput, saveBtn) {
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   });
 
-  return { draw: () => (fontsReady ? draw() : fontsLoaded) };
+  return { draw: () => (fontsReady ? render() : fontsLoaded) };
 }

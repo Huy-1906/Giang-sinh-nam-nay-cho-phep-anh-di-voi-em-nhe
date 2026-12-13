@@ -27,8 +27,6 @@
 
 <section class="start" id="start">
   <p class="eyebrow">25 · 12 · Sài Gòn</p>
-  <h1 class="start-title">Giáng sinh năm nay</h1>
-  <p class="start-sub">Một bộ phim ngắn anh làm cho bé Thy</p>
   <button class="btn primary" id="play" type="button">Xem phim</button>
   <p class="start-hint">Bật tiếng lên nha em</p>
 </section>
@@ -45,20 +43,30 @@
 <section class="card" id="card" hidden>
   <div class="card-inner">
     <h2 class="card-title">Gửi anh vài lời nha</h2>
-    <canvas id="cardcv" width="1080" height="1350" aria-label="Thiệp xem trước"></canvas>
-    <label class="field" for="msg">
-      <span>Em nhắn anh</span>
-      <textarea id="msg" rows="3" maxlength="220" placeholder="Em đồng ý nha anh…"></textarea>
-    </label>
-    <label class="field file" for="photo">
-      <span>Thêm ảnh (không bắt buộc)</span>
-      <input id="photo" type="file" accept="image/*">
-    </label>
-    <div class="card-row">
-      <button class="btn primary" id="save" type="button">Lưu ảnh</button>
-      <button class="btn ghost" id="replay" type="button">Xem lại phim</button>
+    <div class="card-preview">
+      <img id="cardimg" alt="Thiệp của em, giữ lâu để lưu" width="1080" height="1350">
+      <canvas id="cardcv" width="1080" height="1350" hidden></canvas>
     </div>
-    <p class="card-hint">Lưu xong gửi anh qua IG nha</p>
+    <div class="card-form">
+      <label class="field" for="msg">
+        <span>Em nhắn anh</span>
+        <textarea id="msg" rows="3" maxlength="220" placeholder="Em đồng ý nha anh…"></textarea>
+      </label>
+      <div class="field">
+        <span>Thêm ảnh (không bắt buộc)</span>
+        <div class="file-row">
+          <label class="btn ghost small" for="photo">Chọn ảnh</label>
+          <span class="file-name" id="photoname">Chưa có ảnh</span>
+          <input id="photo" class="sr-only" type="file" accept="image/*">
+        </div>
+      </div>
+      <div class="card-row">
+        <button class="btn primary" id="save" type="button">Lưu ảnh</button>
+        <button class="btn ghost" id="replay" type="button">Xem lại phim</button>
+      </div>
+      <p class="card-hint" id="savehint">Lưu xong gửi anh qua IG nha</p>
+      <p class="credit">Bản đồ quận 1: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</p>
+    </div>
   </div>
 </section>
 
