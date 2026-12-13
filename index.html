@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Giáng sinh năm nay</title>
+<meta name="description" content="Một bộ phim ngắn cho bé Nhã Thy: kế hoạch tối 25/12.">
+<meta name="theme-color" content="#070a1c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070a1c'/%3E%3Cpath d='M18 54V26l4-16 4 16v28M38 54V26l4-16 4 16v28M26 54V36l6-6 6 6v18' fill='none' stroke='%23ffcf86' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;1,400;1,500&subset=vietnamese&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div class="vignette" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+<div class="bar top" aria-hidden="true"></div>
+<div class="bar bottom" aria-hidden="true"></div>
+<div class="fade" id="fade" aria-hidden="true"></div>
+
+<section class="caption" id="caption" aria-live="polite">
+  <span class="chip" id="chip"></span>
+  <p class="line" id="line"></p>
+</section>
+
+<section class="start" id="start">
+  <p class="eyebrow">25 · 12 · Sài Gòn</p>
+  <h1 class="start-title">Giáng sinh năm nay</h1>
+  <p class="start-sub">Một bộ phim ngắn anh làm cho bé Thy</p>
+  <button class="btn primary" id="play" type="button">Xem phim</button>
+  <p class="start-hint">Bật tiếng lên nha em</p>
+</section>
+
+<section class="ask" id="ask" hidden>
+  <h2 class="ask-q" id="askq">Giáng sinh năm nay, cho phép anh đi với em nhé?</h2>
+  <div class="ask-row">
+    <button class="btn primary" id="yes" type="button">Đi chứ!</button>
+    <button class="btn ghost" id="maybe" type="button">Để em nghĩ đã</button>
+  </div>
+  <p class="ask-note" id="asknote" aria-live="polite"></p>
+</section>
+
+<section class="card" id="card" hidden>
+  <div class="card-inner">
+    <h2 class="card-title">Gửi anh vài lời nha</h2>
+    <canvas id="cardcv" width="1080" height="1350" aria-label="Thiệp xem trước"></canvas>
+    <label class="field" for="msg">
+      <span>Em nhắn anh</span>
+      <textarea id="msg" rows="3" maxlength="220" placeholder="Em đồng ý nha anh…"></textarea>
+    </label>
+    <label class="field file" for="photo">
+      <span>Thêm ảnh (không bắt buộc)</span>
+      <input id="photo" type="file" accept="image/*">
+    </label>
+    <div class="card-row">
+      <button class="btn primary" id="save" type="button">Lưu ảnh</button>
+      <button class="btn ghost" id="replay" type="button">Xem lại phim</button>
+    </div>
+    <p class="card-hint">Lưu xong gửi anh qua IG nha</p>
+  </div>
+</section>
+
+<div class="controls">
+  <button class="icon-btn" id="skip" type="button" hidden>Bỏ qua</button>
+  <button class="icon-btn" id="mute" type="button" aria-label="Tắt tiếng" hidden>♪</button>
+</div>
+
+<audio id="music" src="audio/song.mp3" preload="auto" loop></audio>
+
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/SplitText.min.js"></script>
+<script src="vendor/CustomEase.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

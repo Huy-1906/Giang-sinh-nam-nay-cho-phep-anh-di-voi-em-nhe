@@ -1,0 +1,170 @@
+// Story flow: start screen -> ~20 s film (auto, with music) -> the question -> card composer.
+// Test hooks: ?t=12 starts the film at 12 s, ?freeze=1 holds that frame, ?ask=1 / ?card=1 open those screens.
+import { createWorld } from "./scenes.js";
+import { createCard } from "./card.js";
+
+gsap.registerPlugin(SplitText, CustomEase);
+const $ = (id) => document.getElementById(id);
+const qs = new URLSearchParams(location.search);
+
+const CAPTIONS = {
+  title: { title: true, line: "Giáng sinh năm nay…", sub: "một kế hoạch nhỏ cho em bé của anh" },
+  t18: { chip: "18:00", line: "Anh qua nhà đón em" },
+  road: { chip: "18:00", line: "Đường đông lắm, nên anh đi sớm đón bé Thy" },
+  t19: { chip: "19:00", line: "Steak Love · tầng 5 Diamond Plaza" },
+  table: { chip: "19:00", line: "Một bàn cho hai đứa mình, cạnh cửa sổ" },
+  window: { chip: "19:00", line: "Nhìn ra là Nhà thờ Đức Bà lên đèn" },
+  after: { chip: "Sau đó…", line: "Để anh giữ bí mật nha" },
+};
+// Same cue times as scenes.js, used only when WebGL is missing.
+const FALLBACK_CUES = [[0.5, "title"], [3.7, "t18"], [5.0, "road"], [9.1, "t19"], [11.9, "table"], [14.2, "window"], [17.5, "after"]];
+
+const fade = $("fade");
+const world = createWorld($("gl"));
+const cap = $("caption"), chip = $("chip"), line = $("line");
+let split = null, lastChip = "";
+
+function say(id) {
+  const c = CAPTIONS[id];
+  if (!c) return;
+  const show = () => {
+    if (split) split.revert();
+    cap.classList.toggle("title", !!c.title);
+    line.innerHTML = "";
+    line.textContent = c.line;
+    if (c.sub) {
+      const s = document.createElement("span");
+      s.className = "sub";
+      s.textContent = c.sub;
+      line.append(s);
+    }
+    gsap.set(line, { opacity: 1 });
+    split = new SplitText(line, { type: "lines,words,chars", mask: "lines" });
+    gsap.from(split.chars, { yPercent: 110, opacity: 0, duration: 0.7, ease: "power3.out", stagger: 0.022 });
+    const ch = c.chip || "";
+    if (ch !== lastChip) {
+      chip.textContent = ch;
+      gsap.fromTo(chip, { opacity: 0, y: 8 }, { opacity: ch ? 1 : 0, y: 0, duration: 0.5, ease: "back.out(1.4)" });
+      lastChip = ch;
+    }
+  };
+  if (line.textContent) gsap.to(line, { opacity: 0, y: -6, duration: 0.25, ease: "power2.in", onComplete: () => { gsap.set(line, { y: 0 }); show(); } });
+  else show();
+}
+function clearCaption() {
+  gsap.to([line, chip], { opacity: 0, duration: 0.4 });
+  lastChip = "";
+}
+
+function buildFilm() {
+  if (world) return world.film(fade, say);
+  const tl = gsap.timeline({ paused: true });
+  for (const [t, id] of FALLBACK_CUES) tl.call(say, [id], t);
+  tl.to({}, { duration: 0.01 }, 20.5);
+  return tl;
+}
+let film = buildFilm();
+
+// ---------- music ----------
+const music = $("music"), muteBtn = $("mute");
+music.addEventListener("error", () => { muteBtn.hidden = true; }); // no song file yet
+function startMusic() {
+  music.volume = 0;
+  const p = music.play();
+  if (p) p.then(() => {
+    muteBtn.hidden = false;
+    gsap.to(music, { volume: 0.85, duration: 2.5, ease: "sine.out" });
+  }).catch(() => {});
+}
+muteBtn.addEventListener("click", () => {
+  music.muted = !music.muted;
+  muteBtn.textContent = music.muted ? "♪̸" : "♪";
+  muteBtn.setAttribute("aria-label", music.muted ? "Bật tiếng" : "Tắt tiếng");
+});
+
+// ---------- flow ----------
+const bars = document.querySelectorAll(".bar");
+const skip = $("skip");
+async function play(from = 0) {
+  await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]);
+  $("start").hidden = true;
+  $("ask").hidden = true;
+  $("card").hidden = true;
+  skip.hidden = false;
+  gsap.to(bars, { scaleY: 1, duration: 1.2, ease: "expo.inOut" });
+  film.eventCallback("onComplete", ask);
+  film.seek(from, false);
+  if (qs.has("freeze")) film.pause();
+  else film.play();
+}
+function ask() {
+  skip.hidden = true;
+  clearCaption();
+  const el = $("ask");
+  el.hidden = false;
+  const q = $("askq");
+  if (q._split) q._split.revert();
+  q._split = new SplitText(q, { type: "lines,words,chars", mask: "lines" });
+  gsap.timeline()
+    .from(q._split.chars, { yPercent: 110, opacity: 0, duration: 0.8, ease: "power3.out", stagger: 0.02 })
+    .from(".ask-row .btn", { y: 16, opacity: 0, duration: 0.6, ease: "back.out(1.4)", stagger: 0.1 }, "-=0.3");
+}
+$("play").addEventListener("click", () => { startMusic(); play(0); });
+skip.addEventListener("click", () => { film.progress(1); });
+
+// "Để em nghĩ đã" runs away a few times, then gives in.
+const lines = ["Nghĩ lẹ lẹ nha em bé 🙈", "Bé Thy ơi, nút kia nè…", "Thôi đi với anh đi mà"];
+let dodges = 0;
+$("maybe").addEventListener("click", (e) => {
+  const b = e.currentTarget;
+  $("asknote").textContent = lines[Math.min(dodges, lines.length - 1)];
+  dodges++;
+  if (dodges >= 4) { b.hidden = true; return; }
+  const dx = (Math.random() < 0.5 ? -1 : 1) * (40 + Math.random() * 60);
+  const dy = 20 + Math.random() * 70; // downward, so it never covers the question
+  b.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx / 12}deg)`;
+});
+
+const card = createCard($("cardcv"), $("msg"), $("photo"), $("save"));
+function openCard() {
+  $("ask").hidden = true;
+  const c = $("card");
+  c.hidden = false;
+  gsap.from(".card-inner > *", { y: 20, opacity: 0, duration: 0.6, ease: "power3.out", stagger: 0.06 });
+  gsap.to(bars, { scaleY: 0, duration: 0.8, ease: "expo.inOut" });
+  card.draw();
+}
+$("yes").addEventListener("click", () => {
+  confetti();
+  setTimeout(openCard, 900);
+});
+$("replay").addEventListener("click", () => {
+  $("maybe").hidden = false;
+  $("maybe").style.transform = "";
+  $("asknote").textContent = "";
+  dodges = 0;
+  play(0);
+});
+
+// Snow of small hearts and stars over the question when she says yes.
+function confetti() {
+  const glyphs = ["❤", "✦", "❄", "❤"];
+  for (let i = 0; i < 26; i++) {
+    const s = document.createElement("span");
+    s.textContent = glyphs[i % glyphs.length];
+    s.style.cssText = `position:fixed;z-index:8;left:50%;top:55%;font-size:${14 + Math.random() * 18}px;color:${i % 2 ? "#ffcf86" : "#ff6b7d"};pointer-events:none`;
+    document.body.append(s);
+    gsap.to(s, {
+      x: (Math.random() - 0.5) * innerWidth * 0.9, y: -innerHeight * (0.2 + Math.random() * 0.4),
+      rotation: (Math.random() - 0.5) * 300, opacity: 0, duration: 1.4 + Math.random() * 0.6, ease: "power2.out",
+      onComplete: () => s.remove(),
+    });
+  }
+}
+
+// ---------- test hooks ----------
+if (qs.has("card")) { $("start").hidden = true; openCard(); }
+else if (qs.has("ask")) { $("start").hidden = true; gsap.set(bars, { scaleY: 1 }); ask(); }
+else if (qs.has("t")) play(+qs.get("t") || 0);
+window.__film = () => film;
+window.__stats = () => world && world.stats();
