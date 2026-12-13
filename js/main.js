@@ -67,15 +67,23 @@ let film = buildFilm();
 
 // ---------- music ----------
 const music = $("music"), muteBtn = $("mute");
-music.addEventListener("error", () => { muteBtn.hidden = true; }); // no song file yet
-function startMusic() {
-  music.volume = 0;
+music.addEventListener("error", () => { muteBtn.hidden = true; });
+// The film is cut to the song's intro: it swells in from silence, lands a hit at 4.1 s
+// (the swoop down to the street), a beat at 8.8 s (the cut to Diamond Plaza), and the
+// intro ends near 20 s, where the question appears. So the film clock follows the music.
+let synced = false;
+function startMusic(from) {
+  music.currentTime = from;
+  music.volume = 0.9;
   const p = music.play();
-  if (p) p.then(() => {
-    muteBtn.hidden = false;
-    gsap.to(music, { volume: 0.85, duration: 2.5, ease: "sine.out" });
-  }).catch(() => {});
+  if (!p) return Promise.resolve(false);
+  return p.then(() => { muteBtn.hidden = false; return true; }).catch(() => false);
 }
+gsap.ticker.add(() => {
+  if (!synced || music.paused || !film.isActive()) return;
+  const drift = film.time() - music.currentTime;
+  if (Math.abs(drift) > 0.12 && music.currentTime < film.duration()) film.seek(music.currentTime, false);
+});
 muteBtn.addEventListener("click", () => {
   music.muted = !music.muted;
   muteBtn.textContent = music.muted ? "♪̸" : "♪";
@@ -85,8 +93,11 @@ muteBtn.addEventListener("click", () => {
 // ---------- flow ----------
 const bars = document.querySelectorAll(".bar");
 const skip = $("skip");
-async function play(from = 0) {
-  await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]);
+async function play(from = 0, withMusic = false) {
+  synced = false;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  await Promise.race([document.fonts.ready, wait(2500)]);
+  if (withMusic) synced = await Promise.race([startMusic(from), wait(2000).then(() => false)]);
   $("start").hidden = true;
   $("ask").hidden = true;
   $("card").hidden = true;
@@ -109,8 +120,8 @@ function ask() {
     .from(q._split.chars, { yPercent: 110, opacity: 0, duration: 0.8, ease: "power3.out", stagger: 0.02 })
     .from(".ask-row .btn", { y: 16, opacity: 0, duration: 0.6, ease: "back.out(1.4)", stagger: 0.1 }, "-=0.3");
 }
-$("play").addEventListener("click", () => { startMusic(); play(0); });
-skip.addEventListener("click", () => { film.progress(1); });
+$("play").addEventListener("click", () => play(0, true));
+skip.addEventListener("click", () => { synced = false; film.progress(1); });
 
 // "Để em nghĩ đã" runs away a few times, then gives in.
 const lines = ["Nghĩ lẹ lẹ nha em bé 🙈", "Bé Thy ơi, nút kia nè…", "Thôi đi với anh đi mà"];
@@ -143,7 +154,7 @@ $("replay").addEventListener("click", () => {
   $("maybe").style.transform = "";
   $("asknote").textContent = "";
   dodges = 0;
-  play(0);
+  play(0, true);
 });
 
 // Snow of small hearts and stars over the question when she says yes.
