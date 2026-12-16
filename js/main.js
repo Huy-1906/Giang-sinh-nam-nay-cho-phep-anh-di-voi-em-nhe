@@ -13,7 +13,7 @@ const CAPTIONS = {
   road: { chip: "18:00", line: "Đường đông lắm, anh đi sớm nha" },
   hem: { chip: "18:00", line: "Vào hẻm, tới nhà bé Thy" },
   t19: { chip: "19:00", line: "Mình ăn tối ở Steak Love nha" },
-  place: { chip: "19:00", line: "Tầng 5 Diamond Plaza, ngồi ngoài trời" },
+  place: { chip: "19:00", line: "Tầng 5 Diamond Plaza" },
   after: { chip: "Sau đó…", line: "Tới đó rồi em sẽ biết" },
 };
 // Same cue times as scenes.js, used only when WebGL is missing.
