@@ -70,10 +70,9 @@ let film = buildFilm();
 const music = $("music"), muteBtn = $("mute");
 music.addEventListener("error", () => { muteBtn.hidden = true; });
 // Song analysis (243 s, ~64 BPM): intro 0–19 s, verse 19–70 s, build 70–74 s, first chorus
-// 73.9–112 s, second 149–192 s, last 192–227 s. The film uses the build into the first
-// chorus: music starts at 69.9 s, so the chorus downbeat (73.9 s) lands at film 4.0 s, the
-// swoop down to the street, and the question at 20.5 s arrives mid-chorus.
-const SONG_START = 69.9;
+// 73.9–112 s, second 149–192 s, last 192–227 s. The owner wants the song from its very start,
+// so the film runs over the intro; the song keeps looping on the question and the card.
+const SONG_START = 0;
 let synced = false;
 // play() runs in the same task as the tap (iOS Safari only allows audio from a gesture).
 function startMusic(from) {
