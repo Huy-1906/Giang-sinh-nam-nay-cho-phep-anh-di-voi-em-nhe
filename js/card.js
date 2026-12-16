@@ -131,7 +131,7 @@ export function createCard({ cv, imgEl, msg, photoInput, nameEl, saveBtn, hintEl
     // footer
     g.fillStyle = DIM;
     g.font = `500 26px ${BODY}`;
-    g.fillText("18:00 đón em  ·  19:00 Steak Love, Diamond Plaza", W / 2, H - 92);
+    g.fillText("18:00 anh đón em  ·  19:00 ăn tối, ngắm Nhà thờ Đức Bà", W / 2, H - 92);
     g.fillStyle = BERRY;
     g.font = `italic 500 34px ${DISPLAY}`;
     g.fillText("Nhã Thy ❤", W / 2, H - 42);
