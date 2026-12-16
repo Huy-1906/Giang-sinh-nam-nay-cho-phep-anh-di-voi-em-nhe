@@ -183,7 +183,7 @@ function confetti() {
   for (let i = 0; i < 26; i++) {
     const s = document.createElement("span");
     s.textContent = glyphs[i % glyphs.length];
-    s.style.cssText = `position:fixed;z-index:8;left:50%;top:55%;font-size:${14 + Math.random() * 18}px;color:${i % 2 ? "#ffcf86" : "#ff6b7d"};pointer-events:none`;
+    s.style.cssText = `position:fixed;z-index:10;left:50%;top:55%;font-size:${14 + Math.random() * 18}px;color:${i % 2 ? "#ffcf86" : "#ff6b7d"};pointer-events:none`;
     document.body.append(s);
     gsap.to(s, {
       x: (Math.random() - 0.5) * innerWidth * 0.9, y: -innerHeight * (0.2 + Math.random() * 0.4),
@@ -197,7 +197,21 @@ function confetti() {
 if (qs.has("card")) openCard();
 else if (qs.has("ask")) { gsap.set(bars, { scaleY: 1 }); ask(); }
 else if (qs.has("t")) play(+qs.get("t") || 0);
-else play(0, true); // straight into the film
+else showGift(); // the present first: opening it is the touch iPhone needs before it plays sound
+
+// Opening gift. play() is called inside the tap, so music.play() runs in the gesture (iOS rule).
+function showGift() {
+  const g = $("gift");
+  g.hidden = false;
+  gsap.from(g.children, { y: 24, opacity: 0, duration: 0.9, ease: "power3.out", stagger: 0.12 });
+  g.addEventListener("click", () => {
+    if (g.classList.contains("open")) return;
+    g.classList.add("open");
+    play(0, true);
+    confetti();
+    gsap.to(g, { opacity: 0, duration: 0.8, delay: 0.7, ease: "power2.in", onComplete: () => { g.hidden = true; } });
+  });
+}
 window.__film = () => film;
 window.__stats = () => world && world.stats();
 if (qs.has("debug")) setInterval(() => console.log("film", film.time().toFixed(2), "song", music.currentTime.toFixed(2)), 2000);
