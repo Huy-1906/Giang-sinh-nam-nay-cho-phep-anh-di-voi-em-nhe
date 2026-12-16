@@ -98,7 +98,25 @@ export function buildCity({ glow }) {
   root.add(roofM.mesh(new THREE.MeshLambertMaterial({ color: 0x1a1820 })));
   // Diamond Plaza: warm band on floor 5 (the restaurants) and the sign
   const dpBlock = Q.BUILDINGS[1].pts.map(L);
-  const floor5Mat = new THREE.MeshBasicMaterial({ color: 0xd98a48 });
+  // the restaurant floor reads as a warm glass front: panes, dark mullions, pendant lights inside
+  const glass = (() => {
+    const c = document.createElement("canvas");
+    c.width = 128; c.height = 64; // one tile = 8 m × 3.6 m (extrude() UVs)
+    const g = c.getContext("2d");
+    g.fillStyle = "#1c120c"; g.fillRect(0, 0, 128, 64);
+    for (let k = 0; k < 4; k++) {
+      const x = k * 32 + 2, gr = g.createLinearGradient(0, 10, 0, 60);
+      gr.addColorStop(0, "#ffe7bf"); gr.addColorStop(0.55, "#f3b66e"); gr.addColorStop(1, "#b9692e");
+      g.fillStyle = gr; g.fillRect(x, 10, 28, 50);
+      g.fillStyle = "#fff6dc"; g.beginPath(); g.arc(x + 14, 17, 2.2, 0, 7); g.fill(); // pendant lamp
+      g.fillStyle = "rgba(60,30,15,.55)"; g.fillRect(x + 4, 44, 20, 16); // tables and chairs inside, in silhouette
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  })();
+  const floor5Mat = new THREE.MeshBasicMaterial({ color: 0xf0d2aa, map: glass });
   const band = new THREE.Mesh(extrude(dpBlock.map(([x, z]) => [x, z]), 3.2, 20.2), floor5Mat);
   { // grow 2% about the block's centre so the band sits just proud of the walls
     const cx = dpBlock.reduce((a, q) => a + q[0], 0) / dpBlock.length, cz = dpBlock.reduce((a, q) => a + q[1], 0) / dpBlock.length;

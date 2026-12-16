@@ -162,7 +162,7 @@ export function buildSkyline({ glow }) {
   while (k < 2600 && guard++ < 20000) {
     const r = 1250 + Math.pow(Math.random(), 0.8) * 2600, a = rand(0, Math.PI * 2);
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (S.onRiver(x, z, 25)) continue;
+    if (S.onRiver(x, z, 25) || S.nearAlley(x, z, 20)) continue;
     const isTall = Math.random() < (r < 2200 ? 0.12 : 0.05);
     const h = isTall ? rand(50, 140) : rand(8, 30);
     (isTall ? tall : low).add(new THREE.BoxGeometry(rand(12, 30), h, rand(12, 26)), { x, y: h / 2, z, ry: Math.PI / 4, uvSize: isTall ? 30 : 24 });
@@ -174,7 +174,7 @@ export function buildSkyline({ glow }) {
   const warm = [0xffc27a, 0xffe2a8, 0xff9a5a].map((h) => new THREE.Color(h));
   for (let i = 0; i < 5000; i++) {
     const r = Math.sqrt(Math.random()) * 3800, a = rand(0, Math.PI * 2), x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (S.onRiver(x, z, 10)) continue;
+    if (S.onRiver(x, z, 10) || S.nearAlley(x, z)) continue;
     cp.push(x, 3, z);
     const c = warm[i % 3];
     cc.push(c.r, c.g, c.b);

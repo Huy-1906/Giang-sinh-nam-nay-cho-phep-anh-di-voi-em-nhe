@@ -19,6 +19,22 @@ export const RIVER = {
 // Cầu Ba Son (Thủ Thiêm 2): one pylon, cable-stayed, from Tôn Đức Thắng to Thủ Thiêm.
 export const BRIDGE = { a: [10.7868, 106.7082], b: [10.7832, 106.7158], pylonH: 113 };
 
+// Hoàng Hoa Thám, Bình Thạnh (OSM ways 409055737 / 602290912, ~10.8085–10.8099, 106.6840–106.6881):
+// the 3D street and hẻm are built here. The street runs WNW–ESE: heading east it drops ~19° south.
+// Generic street and hẻm only, no house location (privacy: public repo).
+export const HHT = { at: [10.8090, 106.6860], ry: -0.333 };
+const hhtXZ = toLocal(HHT.at);
+export const HHT_XZ = hhtXZ;
+// True where the 3D street or hẻm stands (in the alley frame: the street along x for ±200 m with
+// its two rows of houses, the hẻm going north at x = 40 for 105 m), so the city fill stays out.
+export function nearAlley(x, z, pad = 0) {
+  const dx = x - hhtXZ[0], dz = z - hhtXZ[1], c = Math.cos(HHT.ry), s = Math.sin(HHT.ry);
+  const lx = dx * c - dz * s, lz = dx * s + dz * c; // world -> alley local (inverse of rotation.y)
+  const street = Math.abs(lx) < 200 + pad && Math.abs(lz) < 25 + pad;
+  const hem = Math.abs(lx - 40) < 22 + pad && lz < 0 && lz > -112 - pad;
+  return street || hem;
+}
+
 const riverXZ = RIVER.pts.map(toLocal);
 // Distance from (x, z) to the river centreline, in metres.
 export function riverDist(x, z) {

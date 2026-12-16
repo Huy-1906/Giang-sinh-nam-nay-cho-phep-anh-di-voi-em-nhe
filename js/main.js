@@ -17,18 +17,21 @@ const CAPTIONS = {
   after: { chip: "Sau đó…", line: "Tới đó rồi em sẽ biết" },
 };
 // Same cue times as scenes.js, used only when WebGL is missing.
-const FALLBACK_CUES = [[0.5, "title"], [3.3, "clear"], [4.1, "t18"], [5.3, "road"], [7.8, "hem"], [10.0, "t19"], [12.4, "place"], [17.5, "after"]];
+const FALLBACK_CUES = [[3.0, "title"], [7.0, "clear"], [9.0, "t18"], [10.2, "road"], [12.2, "hem"], [17.2, "t19"], [20.4, "place"], [27.2, "after"]];
 
 const fade = $("fade");
 const world = createWorld($("gl"));
 const cap = $("caption"), chip = $("chip"), line = $("line");
-let split = null, lastChip = "";
+let split = null, lastChip = "", sayN = 0;
 
 function say(id) {
   if (id === "clear") return clearCaption();
   const c = CAPTIONS[id];
   if (!c) return;
+  const n = ++sayN;
   const show = () => {
+    if (n !== sayN) return; // a newer cue came in (seek or replay): only the latest one shows
+    gsap.killTweensOf(line);
     if (split) split.revert();
     cap.classList.toggle("title", !!c.title);
     line.innerHTML = "";
@@ -53,6 +56,8 @@ function say(id) {
   else show();
 }
 function clearCaption() {
+  sayN++;
+  gsap.killTweensOf(line);
   gsap.to([line, chip], { opacity: 0, duration: 0.4 });
   lastChip = "";
 }
@@ -61,7 +66,7 @@ function buildFilm() {
   if (world) return world.film(fade, say);
   const tl = gsap.timeline({ paused: true });
   for (const [t, id] of FALLBACK_CUES) tl.call(say, [id], t);
-  tl.to({}, { duration: 0.01 }, 20.5);
+  tl.to({}, { duration: 0.01 }, 30.0);
   return tl;
 }
 let film = buildFilm();
@@ -100,18 +105,16 @@ muteBtn.addEventListener("click", () => {
 
 // ---------- flow ----------
 const bars = document.querySelectorAll(".bar");
-async function play(from = 0, withMusic = false) {
+function play(from = 0, withMusic = false) {
   synced = false;
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const musicReady = withMusic ? startMusic(from) : null;
-  await Promise.race([document.fonts.ready, wait(2500)]);
-  if (musicReady) synced = await Promise.race([musicReady, wait(1500).then(() => false)]);
-  // Phones block sound until the first touch. No button: any touch brings the music in at the right spot.
-  if (withMusic && !synced) armSoundTap();
+  // The film starts at once (the gift opens under her finger); the music joins as soon as it
+  // plays and the ticker keeps the two together. Blocked: any later touch brings it in.
+  if (withMusic) startMusic(from).then((ok) => { synced = ok; if (!ok) armSoundTap(); });
   $("ask").hidden = true;
   $("card").hidden = true;
   gsap.to(bars, { scaleY: 1, duration: 1.2, ease: "expo.inOut" });
   film.eventCallback("onComplete", ask);
+  if (world) world.idle(false);
   film.seek(from, false);
   if (qs.has("freeze")) film.pause();
   else film.play();
@@ -203,13 +206,14 @@ else showGift(); // the present first: opening it is the touch iPhone needs befo
 function showGift() {
   const g = $("gift");
   g.hidden = false;
+  if (world) world.idle(true); // the 3D present turns slowly behind the words
   gsap.from(g.children, { y: 24, opacity: 0, duration: 0.9, ease: "power3.out", stagger: 0.12 });
   g.addEventListener("click", () => {
     if (g.classList.contains("open")) return;
     g.classList.add("open");
     play(0, true);
     confetti();
-    gsap.to(g, { opacity: 0, duration: 0.8, delay: 0.7, ease: "power2.in", onComplete: () => { g.hidden = true; } });
+    gsap.to(g, { opacity: 0, duration: 0.6, ease: "power2.out", onComplete: () => { g.hidden = true; } });
   });
 }
 window.__film = () => film;

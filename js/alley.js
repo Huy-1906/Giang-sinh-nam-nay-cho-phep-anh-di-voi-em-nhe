@@ -3,6 +3,7 @@
 // Local frame: Hoàng Hoa Thám runs along x (WNW–ESE), the hẻm leaves it northward (-z) at x = HX.
 import * as THREE from "../vendor/three.module.min.js";
 import { Merger, rand } from "./kit.js";
+import { windowTexture, WARM } from "./city.js";
 
 export const HX = 40;          // the hẻm leaves the street here
 export const HOUSE_Z = -60;    // em's building, west side of the hẻm (front yard open to the hẻm)
@@ -51,16 +52,13 @@ export function buildAlley({ glow }) {
   const facades = facadeMats.map(() => new Merger());
   const bodies = new Merger(), roofs = new Merger();
 
-  // ground and roads
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshLambertMaterial({ color: 0x17161d }));
-  ground.rotation.x = -Math.PI / 2;
-  root.add(ground);
+  // roads, raised a little over the city's ground plane (seen from the air, no z-fighting)
   const road = new Merger();
-  road.add(new THREE.PlaneGeometry(400, 16), { y: 0.02, rx: -Math.PI / 2 });
-  road.add(new THREE.PlaneGeometry(HW, 90), { x: HX, y: 0.025, z: -45 - 8, rx: -Math.PI / 2 });
+  road.add(new THREE.PlaneGeometry(400, 16), { y: 0.1, rx: -Math.PI / 2 });
+  road.add(new THREE.PlaneGeometry(HW, 90), { x: HX, y: 0.11, z: -45 - 8, rx: -Math.PI / 2 });
   root.add(road.mesh(new THREE.MeshLambertMaterial({ color: 0x25252c })));
   const marks = new Merger();
-  for (let x = -195; x < 200; x += 6) marks.add(new THREE.PlaneGeometry(2.4, 0.15), { x, y: 0.04, rx: -Math.PI / 2 });
+  for (let x = -195; x < 200; x += 6) marks.add(new THREE.PlaneGeometry(2.4, 0.15), { x, y: 0.15, rx: -Math.PI / 2 });
   root.add(marks.mesh(new THREE.MeshBasicMaterial({ color: 0x8a7a4a })));
 
   // Real 3D tube houses (nhà ống) for the stretch the camera passes: balconies that stick out,
@@ -161,6 +159,31 @@ export function buildAlley({ glow }) {
   }
   hemRow(-1);
   hemRow(1);
+
+  // The neighbourhood around the street: dense low blocks with lit windows out to ~380 m, so from
+  // the air Hoàng Hoa Thám sits inside Bình Thạnh rather than on an island.
+  {
+    const t = windowTexture(6, 5, 0.42, WARM);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    const mat = new THREE.MeshLambertMaterial({ color: 0x2a2630, emissive: 0xffffff, emissiveMap: t });
+    const blocks = new Merger(), glowP = [], glowC = [];
+    const warm = [0xffc27a, 0xffe2a8, 0xff9a5a].map((h) => new THREE.Color(h));
+    const taken = (x, z, p) => (Math.abs(x) < 200 + p && Math.abs(z) < 25 + p) || (Math.abs(x - HX) < 22 + p && z < 0 && z > -112 - p);
+    for (let x = -520; x < 520; x += 13) for (let z = -520; z < 520; z += 13) {
+      const r = Math.hypot(x, z); // thins out toward the edge, no hard circle
+      if (r > 520 || Math.random() < 0.18 + Math.max(0, (r - 240) / 280)) continue;
+      const cx = x + rand(-2, 2), cz = z + rand(-2, 2), w = rand(8, 12), d = rand(8, 12);
+      if (taken(cx, cz, 8)) continue;
+      const h = Math.random() < 0.08 ? rand(24, 45) : rand(7, 20);
+      blocks.add(new THREE.BoxGeometry(w, h, d), { x: cx, y: h / 2, z: cz, uvSize: 22 });
+      if (Math.random() < 0.5) { glowP.push(cx + rand(-6, 6), 2.5, cz + rand(-6, 6)); const c = warm[(Math.random() * 3) | 0]; glowC.push(c.r, c.g, c.b); }
+    }
+    root.add(blocks.mesh(mat));
+    const gg = new THREE.BufferGeometry();
+    gg.setAttribute("position", new THREE.Float32BufferAttribute(glowP, 3));
+    gg.setAttribute("color", new THREE.Float32BufferAttribute(glowC, 3));
+    root.add(new THREE.Points(gg, new THREE.PointsMaterial({ size: 9, map: glow, vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending })));
+  }
   root.add(bodies.mesh(new THREE.MeshLambertMaterial({ color: 0x2a2830 })));
   root.add(roofs.mesh(new THREE.MeshLambertMaterial({ color: 0x1c1b22 })));
   facades.forEach((m, i) => { if (m.parts.length) root.add(m.mesh(facadeMats[i])); });
@@ -209,7 +232,7 @@ export function buildAlley({ glow }) {
     const yard = new THREE.Mesh(new THREE.PlaneGeometry(YARD, W), new THREE.MeshLambertMaterial({ color: 0x6f625a }));
     yard.rotation.x = -Math.PI / 2;
     yard.rotation.z = 0;
-    yard.position.set(hx - YARD / 2, 0.06, zc);
+    yard.position.set(hx - YARD / 2, 0.14, zc);
     house.add(yard);
     // body
     const body = new Merger();
