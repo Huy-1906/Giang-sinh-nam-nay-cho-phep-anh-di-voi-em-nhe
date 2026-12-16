@@ -43,18 +43,6 @@ function facadeTexture(seed) {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-function streetSign() {
-  const c = document.createElement("canvas");
-  c.width = 512; c.height = 128;
-  const g = c.getContext("2d");
-  g.fillStyle = "#1f4fa8"; g.fillRect(0, 0, 512, 128);
-  g.strokeStyle = "#fff"; g.lineWidth = 6; g.strokeRect(8, 8, 496, 112);
-  g.fillStyle = "#fff"; g.font = "700 56px 'Be Vietnam Pro', Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-  g.fillText("HOÀNG HOA THÁM", 256, 66);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 
 export function buildAlley({ glow }) {
   const root = new THREE.Group();
@@ -75,18 +63,82 @@ export function buildAlley({ glow }) {
   for (let x = -195; x < 200; x += 6) marks.add(new THREE.PlaneGeometry(2.4, 0.15), { x, y: 0.04, rx: -Math.PI / 2 });
   root.add(marks.mesh(new THREE.MeshBasicMaterial({ color: 0x8a7a4a })));
 
-  // A row of tube houses along x. facing = +1: the facade faces +z (south); -1: faces -z (north).
-  // The body extends away from the street behind the facade.
+  // Real 3D tube houses (nhà ống) for the stretch the camera passes: balconies that stick out,
+  // rails, recessed windows, awnings, shop signs, air-con units, roof tanks.
+  const T = {
+    walls: ["#e3d3b2", "#cfe0d2", "#ecc9a8", "#c2cede", "#efe5cc", "#dcc0c0", "#f1efe8"].map((c) => new THREE.MeshLambertMaterial({ color: c, emissive: new THREE.Color(c).multiplyScalar(0.16) })),
+    slab: new THREE.MeshLambertMaterial({ color: 0xb9b6ae, emissive: 0x1b1a18 }),
+    rail: new THREE.MeshLambertMaterial({ color: 0x2b2d33 }),
+    winLit: [0xffd9a0, 0xfff0d0, 0xcfe6ff, 0xffc58a].map((c) => new THREE.MeshBasicMaterial({ color: c })),
+    winDark: new THREE.MeshLambertMaterial({ color: 0x1d2330, emissive: 0x0a0d14 }),
+    shutter: new THREE.MeshLambertMaterial({ color: 0x80858d, emissive: 0x15171b }),
+    shop: new THREE.MeshBasicMaterial({ color: 0xffe2b0 }),
+    awning: [0xb8352c, 0x2d6fb5, 0x2f8a55, 0xd99a2b].map((c) => new THREE.MeshLambertMaterial({ color: c, emissive: new THREE.Color(c).multiplyScalar(0.25) })),
+    sign: [0xd8402f, 0x1f5fbf, 0x1f9a5a, 0xf0b429, 0xffffff].map((c) => new THREE.MeshBasicMaterial({ color: c })),
+    plant: new THREE.MeshLambertMaterial({ color: 0x3f7f3a, flatShading: true }),
+    ac: new THREE.MeshLambertMaterial({ color: 0xdedfe2, emissive: 0x1a1a1c }),
+    tank: new THREE.MeshPhongMaterial({ color: 0xcfd6de, shininess: 80, emissive: 0x111317 }),
+  };
+  const M = {};
+  const mg = (mat) => (M[mat.uuid] ||= { mat, m: new Merger() }).m;
+  const cyl = new THREE.CylinderGeometry(0.5, 0.5, 1.8, 12).rotateZ(Math.PI / 2);
+  // O = facade centre at ground, N = outward normal (toward the street). Local: u along the
+  // facade, y up, n outward (the body is at n < 0).
+  function tubeHouse(O, N, w, h, d, narrow = false) {
+    const ry = Math.atan2(N.x, N.z), cs = Math.cos(ry), sn = Math.sin(ry);
+    const at = (u, n) => ({ x: O.x + u * cs + n * sn, z: O.z - u * sn + n * cs });
+    const B = (mat, bw, bh, bd, u, y, n, o = {}) => { const p = at(u, n); mg(mat).box(bw, bh, bd, p.x, y, p.z, { ry, ...o }); };
+    const P = (mat, pw, ph, u, y, n) => { const p = at(u, n); mg(mat).add(new THREE.PlaneGeometry(pw, ph), { x: p.x, y, z: p.z, ry }); };
+    const wall = T.walls[Math.floor(rand(0, T.walls.length))];
+    const G = 3.6, FL = 3.2, floors = Math.max(2, Math.floor((h - G) / FL) + 1), top = G + (floors - 1) * FL;
+    B(wall, w - 0.08, top, d, 0, 0, -d / 2);
+    // ground floor: two piers and a beam frame a recessed shop or a roll-up shutter
+    B(wall, 0.35, G, 0.35, -w / 2 + 0.2, 0, 0.12);
+    B(wall, 0.35, G, 0.35, w / 2 - 0.2, 0, 0.12);
+    B(wall, w - 0.08, 0.45, 0.4, 0, G - 0.45, 0.1);
+    const shop = Math.random() < 0.45;
+    P(shop ? T.shop : T.shutter, w - 0.8, G - 0.5, 0, (G - 0.5) / 2, -0.25);
+    if (shop) {
+      B(T.sign[Math.floor(rand(0, 5))], w - 0.5, 0.75, 0.1, 0, G - 0.4, 0.38); // shop sign over the door
+      if (!narrow && Math.random() < 0.5) B(T.awning[Math.floor(rand(0, 4))], w - 0.3, 0.06, 1.4, 0, G - 0.95, 0.95, { rx: 0.28 });
+      if (!narrow && Math.random() < 0.35) B(T.sign[Math.floor(rand(0, 5))], 0.1, 1.8, 0.7, w / 2 - 0.35, G + 0.3, 0.6); // vertical sign
+    } else if (!narrow && Math.random() < 0.4) B(T.awning[Math.floor(rand(0, 4))], w - 0.3, 0.06, 1.2, 0, G - 0.8, 0.8, { rx: 0.28 });
+    // upper floors
+    for (let f = 1; f < floors; f++) {
+      const y = G + (f - 1) * FL;
+      const winW = w * rand(0.5, 0.7);
+      P(Math.random() < 0.62 ? T.winLit[Math.floor(rand(0, 4))] : T.winDark, winW, 2.2, rand(-0.2, 0.2), y + 1.35, -0.15);
+      B(wall, winW + 0.3, 0.18, 0.35, 0, y + 2.5, 0.12); // lintel shadow line
+      if (f < floors - 1 || Math.random() < 0.5) {
+        B(T.slab, w - 0.3, 0.16, 1.1, 0, y, 0.55); // balcony slab
+        B(T.rail, w - 0.3, 0.06, 0.06, 0, y + 1.05, 1.07); // rail
+        for (let k = 0; k <= 4; k++) B(T.rail, 0.05, 1.0, 0.05, -w / 2 + 0.15 + k * ((w - 0.3) / 4), y + 0.12, 1.07);
+        for (const s of [-1, 1]) B(T.rail, 0.05, 0.06, 1.1, s * (w / 2 - 0.15), y + 1.05, 0.55);
+        if (Math.random() < 0.6) for (let k = 0; k < 1 + Math.floor(rand(0, 3)); k++) B(T.plant, 0.4, rand(0.4, 0.8), 0.4, rand(-w / 2 + 0.5, w / 2 - 0.5), y + 0.16, rand(0.3, 0.9));
+      }
+      if (Math.random() < 0.5) B(T.ac, 0.8, 0.55, 0.3, (Math.random() < 0.5 ? -1 : 1) * (w / 2 - 0.55), y + 2.0, 0.16);
+    }
+    // roof: parapet, sometimes a stair hut, a stainless water tank
+    B(wall, w - 0.08, 0.8, 0.15, 0, top, -0.08);
+    if (Math.random() < 0.5) B(wall, w * 0.5, 2.4, 3, rand(-0.5, 0.5), top, -d * 0.55);
+    if (Math.random() < 0.6) { const p = at(rand(-w / 3, w / 3), -rand(2, d - 2)); mg(T.tank).add(cyl, { x: p.x, y: top + 0.6, z: p.z, ry }); }
+  }
+
+  // A row of houses along x. facing = +1: the facade faces +z (south); -1: faces -z (north).
+  // The body extends away from the street behind the facade. Near the camera path: full 3D houses.
   function row(x0, x1, zFront, facing, skip) {
     let x = x0;
     while (x < x1) {
       const w = rand(3.8, 5.2), h = rand(10, 17), d = 14;
       if (!skip || !skip(x, x + w)) {
         const cx = x + w / 2, cz = zFront - facing * d / 2;
-        bodies.box(w - 0.1, h, d, cx, 0, cz);
-        roofs.box(w, 0.5, d, cx, h, cz);
-        const v = Math.floor(rand(0, 6));
-        facades[v].add(new THREE.PlaneGeometry(w - 0.2, h), { x: cx, y: h / 2, z: zFront + facing * 0.02, ry: facing > 0 ? 0 : Math.PI });
+        if (cx > -135 && cx < HX + 60) tubeHouse(new THREE.Vector3(cx, 0, zFront), new THREE.Vector3(0, 0, facing), w, h, d);
+        else {
+          bodies.box(w - 0.1, h, d, cx, 0, cz);
+          roofs.box(w, 0.5, d, cx, h, cz);
+          const v = Math.floor(rand(0, 6));
+          facades[v].add(new THREE.PlaneGeometry(w - 0.2, h), { x: cx, y: h / 2, z: zFront + facing * 0.02, ry: facing > 0 ? 0 : Math.PI });
+        }
       }
       x += w;
     }
@@ -101,11 +153,8 @@ export function buildAlley({ glow }) {
       const w = rand(3.8, 5), h = rand(8, 14), d = 12;
       const onLot = side < 0 && z > HOUSE_Z - 8 && z - w < HOUSE_Z + 8; // em's lot stays open
       if (!onLot) {
-        const cz = z - w / 2, xFront = HX + side * HW / 2, cx = xFront + side * d / 2;
-        bodies.box(d, h, w - 0.1, cx, 0, cz);
-        roofs.box(d, 0.5, w, cx, h, cz);
-        const v = Math.floor(rand(0, 6));
-        facades[v].add(new THREE.PlaneGeometry(w - 0.2, h), { x: xFront - side * 0.02, y: h / 2, z: cz, ry: side > 0 ? -Math.PI / 2 : Math.PI / 2 });
+        const cz = z - w / 2, xFront = HX + side * HW / 2;
+        tubeHouse(new THREE.Vector3(xFront, 0, cz), new THREE.Vector3(-side, 0, 0), w, h, d, true);
         z -= w;
       } else z -= 0.5;
     }
@@ -115,14 +164,8 @@ export function buildAlley({ glow }) {
   root.add(bodies.mesh(new THREE.MeshLambertMaterial({ color: 0x2a2830 })));
   root.add(roofs.mesh(new THREE.MeshLambertMaterial({ color: 0x1c1b22 })));
   facades.forEach((m, i) => { if (m.parts.length) root.add(m.mesh(facadeMats[i])); });
+  for (const { mat, m } of Object.values(M)) root.add(m.mesh(mat));
 
-  // street sign at the corner
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ map: streetSign() }));
-  sign.position.set(HX + HW / 2 + 0.6, 3.2, -8.6);
-  sign.rotation.y = Math.PI / 2;
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.6, 6), new THREE.MeshLambertMaterial({ color: 0x55585f }));
-  pole.position.set(HX + HW / 2 + 0.6, 1.8, -9.3);
-  root.add(sign, pole);
 
   // street lamps along Hoàng Hoa Thám
   const lampP = [];

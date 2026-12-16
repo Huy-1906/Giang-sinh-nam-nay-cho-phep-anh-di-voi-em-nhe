@@ -10,15 +10,14 @@ const qs = new URLSearchParams(location.search);
 const CAPTIONS = {
   title: { title: true, line: "Giáng sinh năm nay…", sub: "một kế hoạch nhỏ cho em bé của anh" },
   t18: { chip: "18:00", line: "Anh qua nhà đón em" },
-  road: { chip: "18:00", line: "Hoàng Hoa Thám đông lắm, anh đi sớm nha" },
+  road: { chip: "18:00", line: "Đường đông lắm, anh đi sớm nha" },
   hem: { chip: "18:00", line: "Vào hẻm, tới nhà bé Thy" },
-  t19: { chip: "19:00", line: "Steak Love · tầng 5 Diamond Plaza" },
-  table: { chip: "19:00", line: "Một bàn cho hai đứa mình, cạnh cửa sổ" },
-  window: { chip: "19:00", line: "Nhìn ra là Nhà thờ Đức Bà lên đèn" },
-  after: { chip: "Sau đó…", line: "Để anh giữ bí mật nha" },
+  t19: { chip: "19:00", line: "Mình ăn tối ở Steak Love nha" },
+  place: { chip: "19:00", line: "Tầng 5 Diamond Plaza, ngồi ngoài trời" },
+  after: { chip: "Sau đó…", line: "Tới đó rồi em sẽ biết" },
 };
 // Same cue times as scenes.js, used only when WebGL is missing.
-const FALLBACK_CUES = [[0.5, "title"], [3.3, "clear"], [4.1, "t18"], [5.3, "road"], [7.8, "hem"], [10.0, "t19"], [11.9, "table"], [14.0, "window"], [17.5, "after"]];
+const FALLBACK_CUES = [[0.5, "title"], [3.3, "clear"], [4.1, "t18"], [5.3, "road"], [7.8, "hem"], [10.0, "t19"], [12.4, "place"], [17.5, "after"]];
 
 const fade = $("fade");
 const world = createWorld($("gl"));
@@ -102,19 +101,16 @@ muteBtn.addEventListener("click", () => {
 
 // ---------- flow ----------
 const bars = document.querySelectorAll(".bar");
-const skip = $("skip");
-const soundOn = $("soundon");
 async function play(from = 0, withMusic = false) {
   synced = false;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const musicReady = withMusic ? startMusic(from) : null;
   await Promise.race([document.fonts.ready, wait(2500)]);
   if (musicReady) synced = await Promise.race([musicReady, wait(1500).then(() => false)]);
-  // Browsers block sound until a tap: the film plays anyway, one tap brings the music in at the right spot.
+  // Phones block sound until the first touch. No button: any touch brings the music in at the right spot.
   if (withMusic && !synced) armSoundTap();
   $("ask").hidden = true;
   $("card").hidden = true;
-  skip.hidden = false;
   gsap.to(bars, { scaleY: 1, duration: 1.2, ease: "expo.inOut" });
   film.eventCallback("onComplete", ask);
   film.seek(from, false);
@@ -122,7 +118,6 @@ async function play(from = 0, withMusic = false) {
   else film.play();
 }
 function ask() {
-  skip.hidden = true;
   clearCaption();
   const el = $("ask");
   el.hidden = false;
@@ -133,17 +128,21 @@ function ask() {
     .from(q._split.chars, { yPercent: 110, opacity: 0, duration: 0.8, ease: "power3.out", stagger: 0.02 })
     .from(".ask-row .btn", { y: 16, opacity: 0, duration: 0.6, ease: "back.out(1.4)", stagger: 0.1 }, "-=0.3");
 }
+// Silent: listens for the first touch, click, scroll or key anywhere (iOS counts touchend / click).
+const UNLOCK = ["pointerdown", "touchend", "click", "keydown"];
+let armed = false;
 function armSoundTap() {
-  soundOn.hidden = false;
+  if (armed) return;
+  armed = true;
   const go = () => {
-    removeEventListener("pointerdown", go, true);
-    soundOn.hidden = true;
+    if (!armed) return;
+    armed = false;
+    UNLOCK.forEach((e) => removeEventListener(e, go, true));
     const t = film.isActive() ? film.time() : 0;
-    startMusic(t).then((ok) => { synced = ok; if (!ok) armSoundTap(); }); // still blocked: ask again
+    startMusic(t).then((ok) => { synced = ok; if (!ok) armSoundTap(); }); // still blocked: wait for the next touch
   };
-  addEventListener("pointerdown", go, true);
+  UNLOCK.forEach((e) => addEventListener(e, go, true));
 }
-skip.addEventListener("click", () => { synced = false; film.progress(1); });
 
 // "Để em nghĩ đã" runs away a few times, then gives in.
 const lines = ["Nghĩ lẹ lẹ nha em bé 🙈", "Bé Thy ơi, nút kia nè…", "Thôi đi với anh đi mà"];

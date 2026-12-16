@@ -1,10 +1,10 @@
 // The 3D world of the invitation. One Three.js scene, real places where they matter:
 //   - Hoàng Hoa Thám, the hẻm and em's mini apartment block (generic, far away at A)
 //   - District 1 from OpenStreetMap: Nhà thờ Đức Bà (2026 LED nets), Diamond Plaza, the roads
-//   - Steak Love on floor 5 of Diamond Plaza, its window turned to the cathedral (true bearing)
+//   - Steak Love: the open-air terrace on floor 5 of Diamond Plaza, facing the cathedral (true bearing)
 // GSAP drives the camera and a few values; one render loop draws.
 import * as THREE from "../vendor/three.module.min.js";
-import { rand } from "./kit.js";
+import { rand, Merger } from "./kit.js";
 import { buildCity } from "./city.js";
 import { buildCathedral, buildStatue } from "./cathedral.js";
 import { buildAlley, HX, HOUSE_Z } from "./alley.js";
@@ -99,91 +99,51 @@ export function createWorld(canvas) {
   const skyline = buildSkyline({ glow });
   scene.add(skyline.group);
 
-  // ---------- Steak Love, floor 5 of Diamond Plaza, window turned to the cathedral ----------
+  // ---------- Steak Love, floor 5 of Diamond Plaza: the open-air terrace on the podium roof ----------
+  // Only a hint of the place (string lights, a rail, plants); the dinner itself stays a surprise.
   const [wx, wz] = L(Q.RESTAURANT);
   const W = new THREE.Vector3(wx, 20.2, wz);
   const lookAt = C.clone().setY(0);
   const toC = lookAt.clone().sub(W.clone().setY(0)).normalize();
   const room = new THREE.Group();
   room.rotation.y = Math.atan2(-toC.x, -toC.z); // local -z -> toward the cathedral
-  room.position.copy(W).addScaledVector(toC, -6.4); // window wall (local z = -6) sits on the facade
-  const candle = {};
+  room.position.copy(W); // local z = 0 is the building face; the terrace runs out to z = -8
   {
-    const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-    const wood = new THREE.MeshLambertMaterial({ color: 0x5a3a26 });
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), wood);
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.z = -1;
-    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshLambertMaterial({ color: 0x1a1210 }));
-    ceil.rotation.x = Math.PI / 2;
-    ceil.position.set(0, 4.6, -1);
-    const frameMat = new THREE.MeshLambertMaterial({ color: 0x15161c });
-    const wallMat = new THREE.MeshLambertMaterial({ color: 0x3a2a22 });
-    for (const [w, h, d, x, y] of [[14, 0.4, 0.2, 0, 0], [14, 1.0, 0.2, 0, 3.6], [2, 3.2, 0.2, -6, 0.4], [2, 3.2, 0.2, 6, 0.4]]) {
-      const m = new THREE.Mesh(box, wallMat);
-      m.scale.set(w, h, d);
-      m.position.set(x, y, -6);
-      room.add(m);
+    const deck = new THREE.Mesh(new THREE.PlaneGeometry(18, 8.5), new THREE.MeshLambertMaterial({ color: 0x4a3426, emissive: 0x120a06 }));
+    deck.rotation.x = -Math.PI / 2;
+    deck.position.set(0, 0.04, -4.1);
+    room.add(deck);
+    const railMat = new THREE.MeshLambertMaterial({ color: 0x1c1d22 });
+    const rail = new Merger();
+    rail.box(18, 0.06, 0.08, 0, 1.08, -8.2);
+    for (let x = -9; x <= 9; x += 1.5) rail.box(0.06, 1.1, 0.06, x, 0, -8.2);
+    for (const x of [-9, 9]) rail.box(0.08, 0.06, 8.2, x, 1.08, -4.1);
+    room.add(rail.mesh(railMat));
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(18, 1.0), new THREE.MeshPhongMaterial({ color: 0x9fb6d6, transparent: true, opacity: 0.12, shininess: 90, side: THREE.DoubleSide, depthWrite: false }));
+    glass.position.set(0, 0.55, -8.2);
+    room.add(glass);
+    // planters along the rail
+    const pots = new Merger(), leaves = new Merger();
+    for (const x of [-8, -4.5, 4.5, 8]) {
+      pots.box(0.9, 0.6, 0.9, x, 0, -7.4);
+      leaves.add(new THREE.IcosahedronGeometry(0.75, 0), { x, y: 1.1, z: -7.4 });
     }
-    for (const x of [-5, -1.67, 1.67, 5]) {
-      const m = new THREE.Mesh(box, frameMat);
-      m.scale.set(0.1, 3.2, 0.12);
-      m.position.set(x, 0.4, -5.95);
-      room.add(m);
+    room.add(pots.mesh(new THREE.MeshLambertMaterial({ color: 0x3a3430 })), leaves.mesh(new THREE.MeshLambertMaterial({ color: 0x2f6a3a, flatShading: true })));
+    // warm string lights: strands from the building face out to the rail
+    const bulbs = [];
+    for (let s = 0; s < 6; s++) {
+      const x0 = -8 + s * 3.2, x1 = x0 + (s % 2 ? 1.2 : -1.2);
+      for (let k = 0; k <= 22; k++) {
+        const t = k / 22;
+        bulbs.push(x0 + (x1 - x0) * t, 4.3 - 1.3 * t - Math.sin(t * Math.PI) * 0.55, -0.3 - 7.6 * t);
+      }
     }
-    room.add(floor, ceil);
-    const cloth = new THREE.MeshLambertMaterial({ color: 0xf1ece2 });
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.1, 0.06, 28), cloth);
-    top.position.set(0, 0.76, -3.2);
-    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, 0.74, 28, 1, true), cloth);
-    skirt.position.set(0, 0.38, -3.2);
-    room.add(top, skirt);
-    const cbody = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.22, 10), new THREE.MeshLambertMaterial({ color: 0xf3e9d2 }));
-    cbody.position.set(0, 0.9, -3.25);
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.09, 8), new THREE.MeshBasicMaterial({ color: 0xffd28a }));
-    flame.position.set(0, 1.06, -3.25);
-    const fg = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffb35c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    fg.scale.set(0.9, 0.9, 1);
-    fg.position.set(0, 1.06, -3.25);
-    const cl = new THREE.PointLight(0xffa350, 4, 7, 1.6);
-    cl.position.set(0, 1.15, -3.25);
-    room.add(cbody, flame, fg, cl);
-    Object.assign(candle, { light: cl, flame, glow: fg });
-    const prof = [[0, 0], [0.09, 0], [0.012, 0.015], [0.012, 0.16], [0.07, 0.2], [0.085, 0.3], [0.07, 0.36]].map(([x, y]) => new THREE.Vector2(x, y));
-    const glassMat = new THREE.MeshPhongMaterial({ color: 0xcfe4ff, transparent: true, opacity: 0.45, shininess: 90, side: THREE.DoubleSide });
-    const wine = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.05, 0.07, 14), new THREE.MeshLambertMaterial({ color: 0x6a0f1e }));
-    for (const [x, z] of [[-0.35, -3.6], [0.4, -2.85]]) {
-      const g = new THREE.Mesh(new THREE.LatheGeometry(prof, 18), glassMat);
-      g.position.set(x, 0.79, z);
-      const w = wine.clone();
-      w.position.set(x, 0.79 + 0.23, z);
-      room.add(g, w);
-    }
-    const plateMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-    const steakMat = new THREE.MeshLambertMaterial({ color: 0x8a4a2a, flatShading: true });
-    const greens = new THREE.MeshLambertMaterial({ color: 0x4c8a3c, flatShading: true });
-    for (const [x, z] of [[0.15, -2.55], [-0.1, -3.85]]) {
-      const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.26, 0.03, 24), plateMat);
-      plate.position.set(x, 0.8, z);
-      const steak = new THREE.Mesh(new THREE.DodecahedronGeometry(0.13, 0), steakMat);
-      steak.scale.set(1.5, 0.45, 1);
-      steak.position.set(x - 0.03, 0.85, z);
-      const herb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.04, 0), greens);
-      herb.position.set(x + 0.13, 0.84, z + 0.05);
-      room.add(plate, steak, herb);
-    }
-    const chairMat = new THREE.MeshLambertMaterial({ color: 0x2a1c16 });
-    for (const z of [-1.8, -4.6]) {
-      const seat = new THREE.Mesh(box, chairMat);
-      seat.scale.set(0.6, 0.06, 0.6);
-      seat.position.set(0, 0.46, z);
-      const back = new THREE.Mesh(box, chairMat);
-      back.scale.set(0.6, 0.6, 0.06);
-      back.position.set(0, 0.5, z + (z > -3 ? 0.3 : -0.3));
-      room.add(seat, back);
-    }
-    const warm = new THREE.PointLight(0xffb070, 14, 12, 1.6);
-    warm.position.set(-2.5, 3, -2);
+    for (let k = 0; k <= 40; k++) bulbs.push(-9 + (18 * k) / 40, 2.4 - Math.sin(((k % 8) / 8) * Math.PI) * 0.3, -8.25); // along the rail posts
+    const bg = new THREE.BufferGeometry();
+    bg.setAttribute("position", new THREE.Float32BufferAttribute(bulbs, 3));
+    room.add(new THREE.Points(bg, new THREE.PointsMaterial({ color: 0xffd08a, size: 0.2, map: glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
+    const warm = new THREE.PointLight(0xffb070, 30, 16, 1.6);
+    warm.position.set(0, 3, -4);
     room.add(warm);
   }
   scene.add(room);
@@ -259,10 +219,6 @@ export function createWorld(canvas) {
     alley.update(dt, t);
     cath.update(t, pxScale * camera.zoom);
     bokeh.update(t);
-    const f = 0.85 + 0.15 * Math.sin(t * 11) * Math.sin(t * 7.3 + 1);
-    candle.light.intensity = 4 * f;
-    candle.glow.scale.setScalar(0.9 * f);
-    candle.flame.scale.y = 0.9 + 0.2 * f;
     if (state.endDrift) { // after the film: keep circling the statue slowly
       state.drift += dt * 0.025;
       const a = state.drift;
@@ -357,21 +313,20 @@ export function createWorld(canvas) {
     move(tl, 9.8, 1.8, dpView.clone().setY(3), dpView.clone().lerp(DP, 0.3).setY(16), DP.clone().setY(12), DP.clone().setY(24), "power2.out");
     tl.fromTo(city.floor5Mat.color, { r: 0.85, g: 0.54, b: 0.28 }, { r: 1, g: 0.82, b: 0.55, duration: 0.5, yoyo: true, repeat: 1, immediateRender: false }, 11.0);
     cue(10.0, "t19");
-    // 11.6 Our table by the window
+    // 11.6 Out on the open-air terrace under the string lights (no table: the dinner stays a surprise)
     cut(tl, 11.6, fade);
-    move(tl, 11.6, 1.8, R(0.2, 1.9, 1.2), R(0.9, 1.55, -0.6), R(0, 0.85, -3.2), R(0, 0.85, -3.2), "power2.out");
-    cue(11.9, "table");
-    // 13.4 Look out of the window: the cathedral switches on, in the real order
-    move(tl, 13.4, 2.4, R(0.9, 1.55, -0.6), R(0, 1.6, -5.2), R(0, 0.85, -3.2), C26);
-    tl.to(lens, { zoom: wide ? 1.6 : 2.5, duration: 2.6, ease: "power2.inOut" }, 13.6); // a longer lens, as in the photo from the window
+    move(tl, 11.6, 1.8, R(-3, 1.8, -0.6), R(-1.5, 1.65, -3.5), R(0, 1.6, -8.2), R(0, 2.2, -12), "power2.out");
+    cue(12.4, "place");
+    // 13.4 Walk to the rail: across the roundabout the cathedral switches on, in the real order
+    move(tl, 13.4, 2.4, R(-1.5, 1.65, -3.5), R(-0.4, 1.6, -6.6), R(0, 2.2, -12), C26);
+    tl.to(lens, { zoom: wide ? 1.6 : 2.5, duration: 2.6, ease: "power2.inOut" }, 13.6); // a longer lens, as in the photo from floor 5
     tl.to(rev, { a: 1, duration: 0.6, onUpdate: applyRev }, 14.0)
       .to(rev, { b: 1, duration: 0.8, onUpdate: applyRev }, 14.4)
       .to(rev, { c: 1, duration: 1.4, ease: "power1.inOut", onUpdate: applyRev }, 14.9)
       .to(rev, { d: 1, duration: 1.0, onUpdate: applyRev }, 15.5)
       .to(rev, { e: 1, duration: 0.9, onUpdate: applyRev }, 15.9)
       .to(rev, { f: 1, duration: 0.9, onUpdate: applyRev }, 16.2);
-    move(tl, 15.8, 1.4, R(0, 1.6, -5.2), R(0, 1.5, -5.6), C26, C26, "sine.inOut");
-    cue(14.0, "window");
+    move(tl, 15.8, 1.4, R(-0.4, 1.6, -6.6), R(-0.2, 1.55, -7.3), C26, C26, "sine.inOut");
     // 17.2 The square in front: Đức Mẹ Hòa Bình, the netted towers behind
     cut(tl, 17.2, fade);
     tl.call(() => { Object.assign(rev, { a: 1, b: 1, c: 1, d: 1, e: 1, f: 1 }); applyRev(); lens.zoom = 1; }, null, 17.2);

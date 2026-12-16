@@ -166,7 +166,7 @@ export function createCard({ cv, imgEl, msg, photoInput, nameEl, saveBtn, hintEl
     render();
     const blob = await new Promise((r) => cv.toBlob(r, "image/jpeg", 0.92));
     if (!blob) return;
-    const file = new File([blob], "giang-sinh-nam-nay.jpg", { type: "image/jpeg" });
+    const file = new File([blob], "gui-cho-anh-ne.jpg", { type: "image/jpeg" });
     if (isPhone && navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === "AbortError") return; }
     }
