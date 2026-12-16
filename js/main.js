@@ -8,7 +8,7 @@ const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 
 const CAPTIONS = {
-  title: { title: true, line: "Giáng sinh năm nay…", sub: "một kế hoạch nhỏ cho em bé của anh" },
+  title: { title: true, line: "Giáng sinh năm nay…", sub: "anh có chuyện này muốn nói với em nè" },
   t18: { chip: "18:00", line: "Anh qua nhà đón em" },
   road: { chip: "18:00", line: "Đường đông lắm, anh đi sớm nha" },
   hem: { chip: "18:00", line: "Vào hẻm, tới nhà bé Thy" },
