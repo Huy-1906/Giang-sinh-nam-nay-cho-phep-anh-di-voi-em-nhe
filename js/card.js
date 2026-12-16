@@ -147,7 +147,7 @@ export function createCard({ cv, imgEl, msg, photoInput, nameEl, saveBtn, hintEl
   const renderSoon = () => { clearTimeout(timer); timer = setTimeout(render, 220); };
 
   msg.addEventListener("input", renderSoon);
-  photoInput.addEventListener("change", () => {
+  if (photoInput) photoInput.addEventListener("change", () => {
     const f = photoInput.files && photoInput.files[0];
     nameEl.textContent = f ? f.name : "Chưa có ảnh";
     if (!f) { photo = null; render(); return; }
